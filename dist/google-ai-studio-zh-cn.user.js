@@ -162,15 +162,24 @@
     ".cdk-overlay-pane",
     '[role="dialog"]',
     '[role="alertdialog"]',
-    // Updates / What's New / Promo / Empty states / Banners & notices
+    // Updates / What's New / Promo / Zero-state / Template cards / Empty states / Notices
     "ms-updates",
     "ms-whats-new",
     "ms-navbar-promo-card",
+    "ms-zero-state",
+    "ms-zero-state-v2",
+    "ms-prompt-gallery",
+    "ms-template-card",
     '[class*="whats-new"]',
     '[class*="updates-drawer"]',
     '[class*="empty-state"]',
     '[class*="zero-state"]',
     '[class*="promo-card"]',
+    '[class*="template"]',
+    '[class*="suggestion"]',
+    '[class*="starter"]',
+    '[class*="showcase"]',
+    '[class*="hero"]',
     '[class*="banner"]',
     '[class*="disclaimer"]',
     '[class*="notice"]'
@@ -1152,7 +1161,7 @@
   var LATIN_WORD_RE = /[A-Za-z]{2,}/g;
   var URL_OR_EMAIL_RE = /(?:https?:\/\/|mailto:|wss?:\/\/|[^\s@]+@[^\s@]+\.[^\s@]+)/i;
   var MODEL_ID_ONLY_RE = /^(?:gemini|gemma|imagen|veo|lyria|antigravity|deep-research)[a-z0-9._/-]*$/i;
-  var DESC_HINT_RE = /\b(?:model|models|agent|agents|pricing|bill|bills|intelligence|reasoning|optimized|multimodal|tokens?|generation|latency|tasks?|workflows?|audio|video|image|music|coding|speed|efficiency|context|search|research|resolution|developers?|responses?|thinking|safety|schema|function|prompt|instructions|storage|limit|environment|autonomous|comprehensive|understanding|configured|harmful|blocked|probability|browser|scrollbar|operators|snippets|email|sidebar|settings|updates?|minutes?|real-time|consumption|automatically|available)\b/i;
+  var MODEL_DISPLAY_NAME_RE = /^(?:Gemini|Gemma|Imagen|Veo|Lyria|LearnLM|Antigravity)(?:\s+(?:[\d.]+|Pro|Flash|Ultra|Nano|Lite|Live|Thinking|Preview|Experimental|Exp|Audio|Native|TTS|Image|Video|Robotics|Computer|Use|Hydrogen|Helium|Neon|Carbon|Latest|\([^)]+\)))+$/i;
   function normalizeRawText(zh) {
     return String(zh || "").replace(/\s+/g, " ").trim();
   }
@@ -1241,7 +1250,7 @@
       if (CJK_RE.test(trimmed)) {
         return false;
       }
-      if (URL_OR_EMAIL_RE.test(trimmed) || MODEL_ID_ONLY_RE.test(trimmed)) {
+      if (URL_OR_EMAIL_RE.test(trimmed) || MODEL_ID_ONLY_RE.test(trimmed) || MODEL_DISPLAY_NAME_RE.test(trimmed)) {
         return false;
       }
       if (isExcludedElement(el, EXCLUDE_TEXT_SELECTOR) || isExcludedElement(el, AUTO_TRANSLATE_BLOCK_SELECTOR) || isSkippedDocsBodyElement(el, doc)) {
@@ -1255,9 +1264,7 @@
         return true;
       }
       if (isExcludedElement(el, AUTO_TRANSLATE_WHITELIST_SELECTOR)) {
-        const startsCapital = /^[A-Z]/.test(trimmed);
-        const endsPunct = /[.!?…]$/.test(trimmed);
-        return words.length >= 4 && startsCapital && (words.length >= 6 || endsPunct || DESC_HINT_RE.test(trimmed));
+        return words.length >= 4 && /^[A-Z]/.test(trimmed);
       }
       return false;
     }

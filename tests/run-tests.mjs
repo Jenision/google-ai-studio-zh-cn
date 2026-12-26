@@ -451,6 +451,10 @@ test('AutoTranslator covers expanded whitelist zones, dynamically applies update
           '双子座全新实验性模型，消耗更少令牌。',
         'Show a compact overview beside the scrollbar':
           '在滚动条旁显示紧凑概览',
+        'Build a helium balloon lift simulator':
+          '构建氦气球升力模拟器',
+        'SaaS Admin Dashboard Template':
+          'SaaS 管理仪表板模板',
         'Enable experimental streaming compression to reduce latency.':
           '启用实验性流式压缩以降低延迟。',
       };
@@ -470,12 +474,21 @@ test('AutoTranslator covers expanded whitelist zones, dynamically applies update
   const modelDesc = new MockText(
     'A brand new experimental model tuned for creative storytelling and dialogue.',
   );
+  const modelDisplayName = new MockText('Gemini 3.1 Pro Preview');
   modelCard.appendChild(modelDesc);
+  modelCard.appendChild(modelDisplayName);
 
-  // User settings helper description without trailing punctuation (>= 6 words)
+  // User settings helper description without trailing punctuation
   const userSettings = new MockElement('ms-user-settings');
   const helperDesc = new MockText('Show a compact overview beside the scrollbar');
   userSettings.appendChild(helperDesc);
+
+  // Zero-state 5-word prompt suggestion & 4-word template card title (no period)
+  const zeroState = new MockElement('ms-zero-state');
+  const promptSuggestion = new MockText('Build a helium balloon lift simulator');
+  const templateTitle = new MockText('SaaS Admin Dashboard Template');
+  zeroState.appendChild(promptSuggestion);
+  zeroState.appendChild(templateTitle);
 
   const tooltip = new MockElement('mat-tooltip-component', { role: 'tooltip' });
   const tooltipText = new MockText('Enable experimental streaming compression to reduce latency.');
@@ -490,22 +503,26 @@ test('AutoTranslator covers expanded whitelist zones, dynamically applies update
 
   doc.body.appendChild(modelCard);
   doc.body.appendChild(userSettings);
+  doc.body.appendChild(zeroState);
   doc.body.appendChild(tooltip);
   doc.body.appendChild(chatTurn);
 
   const engine = new TranslatorEngine({ doc, autoTranslator });
   engine.start();
-  await new Promise((r) => setTimeout(r, 30));
+  await new Promise((r) => setTimeout(r, 40));
 
   // Glossary normalized '双子座' -> 'Gemini' and '令牌' -> 'Token'
   assert.equal(modelDesc.nodeValue, 'Gemini全新实验性模型，消耗更少Token。');
+  assert.equal(modelDisplayName.nodeValue, 'Gemini 3.1 Pro Preview');
   assert.equal(helperDesc.nodeValue, '在滚动条旁显示紧凑概览');
+  assert.equal(promptSuggestion.nodeValue, '构建氦气球升力模拟器');
+  assert.equal(templateTitle.nodeValue, 'SaaS 管理仪表板模板');
   assert.equal(tooltipText.nodeValue, '启用实验性流式压缩以降低延迟。');
   assert.equal(
     chatTurnText.nodeValue,
     'This user message inside a chat turn should never be sent for auto translation.',
   );
-  assert.equal(requests, 3);
+  assert.equal(requests, 5);
 
   // Dynamic glossary hot-update re-normalizes already-cached raw translation with 0 network calls!
   loadDictionaryPayload({
@@ -515,14 +532,14 @@ test('AutoTranslator covers expanded whitelist zones, dynamically applies update
   engine.restoreAll();
   engine.rescan();
   assert.equal(modelDesc.nodeValue, 'Gemini全新测试版模型，消耗更少Token。');
-  assert.equal(requests, 3);
+  assert.equal(requests, 5);
 
   // Advance clock by 31 days -> cache expires and re-fetches
   currentNow += 31 * 24 * 60 * 60 * 1000;
   engine.restoreAll();
   engine.rescan();
-  await new Promise((r) => setTimeout(r, 30));
-  assert.equal(requests, 6);
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(requests, 10);
 
   resetBuiltDictionary();
 });

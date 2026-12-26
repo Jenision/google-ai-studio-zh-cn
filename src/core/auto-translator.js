@@ -15,8 +15,8 @@ const CJK_RE = /[\u4e00-\u9fff]/;
 const LATIN_WORD_RE = /[A-Za-z]{2,}/g;
 const URL_OR_EMAIL_RE = /(?:https?:\/\/|mailto:|wss?:\/\/|[^\s@]+@[^\s@]+\.[^\s@]+)/i;
 const MODEL_ID_ONLY_RE = /^(?:gemini|gemma|imagen|veo|lyria|antigravity|deep-research)[a-z0-9._/-]*$/i;
-const DESC_HINT_RE =
-  /\b(?:model|models|agent|agents|pricing|bill|bills|intelligence|reasoning|optimized|multimodal|tokens?|generation|latency|tasks?|workflows?|audio|video|image|music|coding|speed|efficiency|context|search|research|resolution|developers?|responses?|thinking|safety|schema|function|prompt|instructions|storage|limit|environment|autonomous|comprehensive|understanding|configured|harmful|blocked|probability|browser|scrollbar|operators|snippets|email|sidebar|settings|updates?|minutes?|real-time|consumption|automatically|available)\b/i;
+const MODEL_DISPLAY_NAME_RE =
+  /^(?:Gemini|Gemma|Imagen|Veo|Lyria|LearnLM|Antigravity)(?:\s+(?:[\d.]+|Pro|Flash|Ultra|Nano|Lite|Live|Thinking|Preview|Experimental|Exp|Audio|Native|TTS|Image|Video|Robotics|Computer|Use|Hydrogen|Helium|Neon|Carbon|Latest|\([^)]+\)))+$/i;
 
 function normalizeRawText(zh) {
   return String(zh || '')
@@ -125,7 +125,11 @@ export class AutoTranslator {
     if (CJK_RE.test(trimmed)) {
       return false;
     }
-    if (URL_OR_EMAIL_RE.test(trimmed) || MODEL_ID_ONLY_RE.test(trimmed)) {
+    if (
+      URL_OR_EMAIL_RE.test(trimmed) ||
+      MODEL_ID_ONLY_RE.test(trimmed) ||
+      MODEL_DISPLAY_NAME_RE.test(trimmed)
+    ) {
       return false;
     }
     if (
@@ -146,13 +150,7 @@ export class AutoTranslator {
     }
 
     if (isExcludedElement(el, AUTO_TRANSLATE_WHITELIST_SELECTOR)) {
-      const startsCapital = /^[A-Z]/.test(trimmed);
-      const endsPunct = /[.!?…]$/.test(trimmed);
-      return (
-        words.length >= 4 &&
-        startsCapital &&
-        (words.length >= 6 || endsPunct || DESC_HINT_RE.test(trimmed))
-      );
+      return words.length >= 4 && /^[A-Z]/.test(trimmed);
     }
 
     return false;
