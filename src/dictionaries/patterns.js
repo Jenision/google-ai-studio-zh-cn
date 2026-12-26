@@ -367,26 +367,115 @@ export const REGEX_PATTERNS = [
     replace: (_, num) => `跳转到第 ${num} 页`,
   },
 
-  // Truncated / full model card description
+  // Truncated / full model card description (card truncates right after "across...")
   {
     name: 'model_desc_hydrogen_prefix',
-    regex:
-      /^An efficient model with cutting-edge intelligence for fast,\s*dependable execution across coding,\s*agentic workflows,\s*and multimodal knowledge.*$/i,
+    regex: /^An efficient model with cutting-edge intelligence for fast,\s*dependable execution across.*$/i,
     replace: () =>
       '高效且具备前沿智能的模型，可在编程、智能体工作流和多模态知识任务中实现快速、可靠的执行。',
+  },
+
+  // Live duplex session pricing: "Session: $0.09/min audio, $0.105/min audio + video. Thinking: $1.50 input / $7.50 output per 1M tokens."
+  {
+    name: 'live_duplex_session_pricing',
+    regex:
+      /^Session:\s*\$([\d.]+)\/min audio,\s*\$([\d.]+)\/min audio \+ video\.\s*Thinking:\s*\$([\d.]+)\s*input\s*\/\s*\$([\d.]+)\s*output per 1M tokens\.$/i,
+    replace: (_, audioRate, avRate, thinkIn, thinkOut) =>
+      `会话：纯音频 $${audioRate}/分钟，音视频 $${avRate}/分钟。思考：每百万 Token 输入 $${thinkIn} / 输出 $${thinkOut}。`,
+  },
+
+  // Prefixed modality or tiered token pricing: e.g. "<=200K tokens • Input: $2.00 / Output: $12.00" or "Video • Output: $12.00"
+  {
+    name: 'prefixed_model_pricing_line',
+    regex: /^(.+?)\s*([•·])\s*((?:Input|Output):\s*.+)$/i,
+    replace: (_, prefix, sep, rest, helpers) => {
+      const prefixMap = {
+        'text in / audio out': '文本输入 / 音频输出',
+        'audio in / text out': '音频输入 / 文本输出',
+        'text, image and video': '文本、图像与视频',
+        'text, image, video': '文本、图像、视频',
+        'text, image input · text output': '文本与图像输入 · 文本输出',
+        'image/video': '图像/视频',
+        'image (*output per image)': '图像（*按单张图片计费）',
+        'video with native audio output': '含原生音频的视频输出',
+        'song generation (*output per song)': '歌曲生成（*按单首歌曲计费）',
+        'text': '文本',
+        'audio': '音频',
+        'image': '图像',
+        'video': '视频',
+      };
+      const cleanPrefix = prefix.trim();
+      const lowerPrefix = cleanPrefix.toLowerCase();
+      let prefixZh = prefixMap[lowerPrefix] || null;
+      if (!prefixZh) {
+        const tierMatch = cleanPrefix.match(/^([<>]=?)\s*([\d,.]+\s*[kKmMbB])\s*tokens?$/i);
+        if (tierMatch) {
+          const op = tierMatch[1] === '<=' ? '≤' : tierMatch[1] === '>=' ? '≥' : tierMatch[1];
+          prefixZh = `${op}${tierMatch[2]} Token`;
+        }
+      }
+      const restZh = helpers.translateFragment(rest.trim());
+      if (!prefixZh && restZh === rest.trim()) {
+        return null;
+      }
+      return `${prefixZh || cleanPrefix} ${sep} ${restZh}`;
+    },
   },
 
   // Model pricing lines: "Input: $3.00 / Output: $15.00" or "... through December 31, 2026"
   {
     name: 'input_output_pricing_line',
     regex:
-      /^Input:\s*\$([\d.]+)\s*\/\s*Output:\s*\$([\d.]+)(?:\s+through\s+([A-Za-z]+)\s+(\d{1,2}),?\s*(\d{4}))?$/i,
-    replace: (_, inPrice, outPrice, mon, day, year) => {
+      /^Input:\s*\$([\d.]+)(?:\/([a-z]+))?\s*\/\s*Output:\s*\$([\d.]+)(?:\/([a-z]+))?(?:\s+through\s+([A-Za-z]+)\s+(\d{1,2}),?\s*(\d{4}))?$/i,
+    replace: (_, inPrice, inUnit, outPrice, outUnit, mon, day, year) => {
+      const unitMap = { req: '次', min: '分钟', img: '张', image: '张', song: '首' };
+      const inSuffix = inUnit ? `/${unitMap[inUnit.toLowerCase()] || inUnit}` : '';
+      const outSuffix = outUnit ? `/${unitMap[outUnit.toLowerCase()] || outUnit}` : '';
       if (mon && day && year) {
-        return `输入：$${inPrice} / 输出：$${outPrice}（截至 ${formatMonthDayYear(mon, day, year)}）`;
+        return `输入：$${inPrice}${inSuffix} / 输出：$${outPrice}${outSuffix}（截至 ${formatMonthDayYear(mon, day, year)}）`;
       }
-      return `输入：$${inPrice} / 输出：$${outPrice}`;
+      return `输入：$${inPrice}${inSuffix} / 输出：$${outPrice}${outSuffix}`;
     },
+  },
+
+  // Input-only or Output-only pricing lines: "Input: $0.10" / "Output: $0.10/req"
+  {
+    name: 'single_side_pricing_line',
+    regex: /^(Input|Output):\s*\$([\d.]+)(?:\/([a-z]+))?$/i,
+    replace: (_, side, price, unit) => {
+      const unitMap = { req: '次', min: '分钟', img: '张', image: '张', song: '首' };
+      const sideZh = side.toLowerCase() === 'input' ? '输入' : '输出';
+      const suffix = unit ? `/${unitMap[unit.toLowerCase()] || unit}` : '';
+      return `${sideZh}：$${price}${suffix}`;
+    },
+  },
+
+  // Model alias & pointer descriptions
+  {
+    name: 'model_points_to',
+    regex: /^Points to\s+(.+)$/i,
+    replace: (_, target) => `指向 ${target}`,
+  },
+  {
+    name: 'model_alias_latest',
+    regex: /^An alias to our latest\s+(.+?)\.?$/i,
+    replace: (_, target) => `指向最新 ${target} 的别名。`,
+  },
+
+  // Model deprecation notice
+  {
+    name: 'model_deprecated_shutdown',
+    regex:
+      /^This model is deprecated and will be shut down on\s+([A-Za-z]+)\s+(\d{1,2}),?\s*(\d{4});\s*please switch to\s+(.+?)\.?$/i,
+    replace: (_, mon, day, year, target) =>
+      `此模型已弃用，将于 ${formatMonthDayYear(mon, day, year)}下线，请切换至 ${target}。`,
+  },
+
+  // What's new model launch headings: "Gemini Live 1 is now available"
+  {
+    name: 'model_now_available',
+    regex: /^(.+?)\s+is now available\.?$/i,
+    replace: (_, model) => `${model} 现已上线`,
   },
 
   // Pricing per 1M tokens

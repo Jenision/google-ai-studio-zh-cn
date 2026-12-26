@@ -27,5 +27,11 @@
   "Save changes to Google Drive.": "将更改保存到 Google 云端硬盘。",
   "Automatically save changes to Google Drive.": "自动将更改保存到 Google 云端硬盘。",
   "Compare outputs from two or more models side by side.": "并排对比两个或多个模型的输出效果。",
-  "View code snippets to call this prompt using the Gemini API.": "查看通过 Gemini API 调用当前提示词的代码片段。"
+  "View code snippets to call this prompt using the Gemini API.": "查看通过 Gemini API 调用当前提示词的代码片段。",
+  "Set the thinking level": "设置思考等级",
+  "Adjust harmful response settings": "调整有害回复的安全拦截设置",
+  "Truncate response including and after string": "当回复生成该文本序列时立即截断并停止输出",
+  "Maximum number of tokens in response": "单次回复允许生成的最大 Token 数量",
+  "Use Google Search": "使用 Google 搜索",
+  "Moves to Google Drive Trash (Permanently deleted after 30 days)": "移至 Google 云端硬盘回收站（30 天后永久删除）"
 }

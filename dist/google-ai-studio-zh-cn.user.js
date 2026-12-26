@@ -1082,7 +1082,12 @@
     Change: "更改",
     "Try it": "试一试",
     "Insert images, videos, audio, or files": "插入图片、视频、音频或文件",
-    "Insert images, videos, audio or files": "插入图片、视频、音频或文件"
+    "Insert images, videos, audio or files": "插入图片、视频、音频或文件",
+    "Build with": "使用",
+    Drive: "云端硬盘",
+    "YouTube Video": "YouTube 视频",
+    "Tools menu": "工具菜单",
+    "View All Libraries": "查看全部客户端库"
   };
 
   // src/dictionaries/data/run-settings.json
@@ -1288,7 +1293,22 @@
     "Image search": "图像搜索",
     "Video duration": "视频时长",
     "Video task": "视频任务",
-    Unspecified: "未指定"
+    Unspecified: "未指定",
+    "Close Run Safety Settings": "关闭运行安全设置",
+    "Adjust how likely you are to see responses that could be harmful. Content is blocked based on the probability that it is harmful. This only applies to text outputs.": "调整潜在有害内容的拦截严格程度。系统将根据内容存在危害的概率进行拦截。此设置仅适用于文本输出。",
+    "This only applies to text outputs.": "此设置仅适用于文本输出。",
+    "You are responsible for ensuring that safety settings for your intended use case comply with the": "您有责任确保所选安全设置符合您使用场景对应的",
+    "Use Policy": "使用政策",
+    "Enter a JSON schema": "输入 JSON Schema",
+    'Press Tab to use an example: { "type": "object", "properties": { "response": { "type": "string" } } }': '按 Tab 键填入示例：{ "type": "object", "properties": { "response": { "type": "string" } } }',
+    "Enter an": "请输入一个",
+    "OpenAPI schema object": "OpenAPI Schema 对象",
+    "to constrain the model output. See the": "以约束模型输出格式。详见",
+    "API documentation": "API 开发文档",
+    "for examples.": "以查看示例。",
+    "Lets you define functions that Gemini can call": "允许您定义可供 Gemini 调用的函数",
+    "Add function declaration": "添加函数声明",
+    "Enter a list of function declarations for the model to call upon. See the": "输入可供模型调用的函数声明列表。详见"
   };
 
   // src/dictionaries/data/explore-media.json
@@ -1549,7 +1569,19 @@
     "Editor settings": "编辑器设置",
     "Notification settings": "通知设置",
     "Display settings": "显示设置",
-    "Reset all settings": "重置所有设置"
+    "Reset all settings": "重置所有设置",
+    "Used when starting a new app": "新建应用时默认使用",
+    "Notify you in the browser when a build finishes": "应用构建完成时在浏览器中发送通知",
+    "Show a compact overview beside the scrollbar": "在滚动条旁显示代码缩略概览",
+    "Combine multi-character operators like =>": "将 => 等多字符运算符合并显示为连字",
+    "Collapse and expand code blocks": "支持折叠与展开代码块",
+    "Keep enclosing blocks pinned while scrolling": "滚动代码时在顶部固定当前作用域头部",
+    "Selected first when opening code snippets": "打开代码片段弹窗时默认选中的语言",
+    "Add earlier turns to generated snippets": "在生成的代码片段中包含历史对话轮次",
+    "Hide your email on the sidebar account button and in settings": "在侧边栏账号按钮与设置页面中隐藏您的邮箱地址",
+    "Wrap long lines to fit the editor width": "自动将超长代码行折行以适应编辑器宽度",
+    "Show line numbers in the editor gutter": "在编辑器左侧边栏显示行号",
+    "Show vertical indentation guides": "显示垂直缩进参考线"
   };
 
   // src/dictionaries/data/dashboard-api.json
@@ -1852,7 +1884,14 @@
     Gemma: "Gemma",
     Imagen: "Imagen",
     Veo: "Veo",
-    Lyria: "Lyria"
+    Lyria: "Lyria",
+    "Model carousel": "模型轮播",
+    "Periodic table of Gemini": "Gemini 模型元素周期表",
+    "Select Antigravity agent harness model": "选择 Antigravity 智能体模型",
+    "Star model": "收藏模型",
+    "Unstar model": "取消收藏模型",
+    "developer guide docs": "开发者指南文档",
+    "Developer docs": "开发者文档"
   };
 
   // src/dictionaries/data/tooltips.json
@@ -1885,7 +1924,13 @@
     "Save changes to Google Drive.": "将更改保存到 Google 云端硬盘。",
     "Automatically save changes to Google Drive.": "自动将更改保存到 Google 云端硬盘。",
     "Compare outputs from two or more models side by side.": "并排对比两个或多个模型的输出效果。",
-    "View code snippets to call this prompt using the Gemini API.": "查看通过 Gemini API 调用当前提示词的代码片段。"
+    "View code snippets to call this prompt using the Gemini API.": "查看通过 Gemini API 调用当前提示词的代码片段。",
+    "Set the thinking level": "设置思考等级",
+    "Adjust harmful response settings": "调整有害回复的安全拦截设置",
+    "Truncate response including and after string": "当回复生成该文本序列时立即截断并停止输出",
+    "Maximum number of tokens in response": "单次回复允许生成的最大 Token 数量",
+    "Use Google Search": "使用 Google 搜索",
+    "Moves to Google Drive Trash (Permanently deleted after 30 days)": "移至 Google 云端硬盘回收站（30 天后永久删除）"
   };
 
   // src/dictionaries/patterns.js
@@ -2238,22 +2283,102 @@
       regex: /^Go to slide\s+(\d+)$/i,
       replace: (_, num) => `跳转到第 ${num} 页`
     },
-    // Truncated / full model card description
+    // Truncated / full model card description (card truncates right after "across...")
     {
       name: "model_desc_hydrogen_prefix",
-      regex: /^An efficient model with cutting-edge intelligence for fast,\s*dependable execution across coding,\s*agentic workflows,\s*and multimodal knowledge.*$/i,
+      regex: /^An efficient model with cutting-edge intelligence for fast,\s*dependable execution across.*$/i,
       replace: () => "高效且具备前沿智能的模型，可在编程、智能体工作流和多模态知识任务中实现快速、可靠的执行。"
+    },
+    // Live duplex session pricing: "Session: $0.09/min audio, $0.105/min audio + video. Thinking: $1.50 input / $7.50 output per 1M tokens."
+    {
+      name: "live_duplex_session_pricing",
+      regex: /^Session:\s*\$([\d.]+)\/min audio,\s*\$([\d.]+)\/min audio \+ video\.\s*Thinking:\s*\$([\d.]+)\s*input\s*\/\s*\$([\d.]+)\s*output per 1M tokens\.$/i,
+      replace: (_, audioRate, avRate, thinkIn, thinkOut) => `会话：纯音频 $${audioRate}/分钟，音视频 $${avRate}/分钟。思考：每百万 Token 输入 $${thinkIn} / 输出 $${thinkOut}。`
+    },
+    // Prefixed modality or tiered token pricing: e.g. "<=200K tokens • Input: $2.00 / Output: $12.00" or "Video • Output: $12.00"
+    {
+      name: "prefixed_model_pricing_line",
+      regex: /^(.+?)\s*([•·])\s*((?:Input|Output):\s*.+)$/i,
+      replace: (_, prefix, sep, rest, helpers) => {
+        const prefixMap = {
+          "text in / audio out": "文本输入 / 音频输出",
+          "audio in / text out": "音频输入 / 文本输出",
+          "text, image and video": "文本、图像与视频",
+          "text, image, video": "文本、图像、视频",
+          "text, image input · text output": "文本与图像输入 · 文本输出",
+          "image/video": "图像/视频",
+          "image (*output per image)": "图像（*按单张图片计费）",
+          "video with native audio output": "含原生音频的视频输出",
+          "song generation (*output per song)": "歌曲生成（*按单首歌曲计费）",
+          "text": "文本",
+          "audio": "音频",
+          "image": "图像",
+          "video": "视频"
+        };
+        const cleanPrefix = prefix.trim();
+        const lowerPrefix = cleanPrefix.toLowerCase();
+        let prefixZh = prefixMap[lowerPrefix] || null;
+        if (!prefixZh) {
+          const tierMatch = cleanPrefix.match(/^([<>]=?)\s*([\d,.]+\s*[kKmMbB])\s*tokens?$/i);
+          if (tierMatch) {
+            const op = tierMatch[1] === "<=" ? "≤" : tierMatch[1] === ">=" ? "≥" : tierMatch[1];
+            prefixZh = `${op}${tierMatch[2]} Token`;
+          }
+        }
+        const restZh = helpers.translateFragment(rest.trim());
+        if (!prefixZh && restZh === rest.trim()) {
+          return null;
+        }
+        return `${prefixZh || cleanPrefix} ${sep} ${restZh}`;
+      }
     },
     // Model pricing lines: "Input: $3.00 / Output: $15.00" or "... through December 31, 2026"
     {
       name: "input_output_pricing_line",
-      regex: /^Input:\s*\$([\d.]+)\s*\/\s*Output:\s*\$([\d.]+)(?:\s+through\s+([A-Za-z]+)\s+(\d{1,2}),?\s*(\d{4}))?$/i,
-      replace: (_, inPrice, outPrice, mon, day, year) => {
+      regex: /^Input:\s*\$([\d.]+)(?:\/([a-z]+))?\s*\/\s*Output:\s*\$([\d.]+)(?:\/([a-z]+))?(?:\s+through\s+([A-Za-z]+)\s+(\d{1,2}),?\s*(\d{4}))?$/i,
+      replace: (_, inPrice, inUnit, outPrice, outUnit, mon, day, year) => {
+        const unitMap = { req: "次", min: "分钟", img: "张", image: "张", song: "首" };
+        const inSuffix = inUnit ? `/${unitMap[inUnit.toLowerCase()] || inUnit}` : "";
+        const outSuffix = outUnit ? `/${unitMap[outUnit.toLowerCase()] || outUnit}` : "";
         if (mon && day && year) {
-          return `输入：$${inPrice} / 输出：$${outPrice}（截至 ${formatMonthDayYear(mon, day, year)}）`;
+          return `输入：$${inPrice}${inSuffix} / 输出：$${outPrice}${outSuffix}（截至 ${formatMonthDayYear(mon, day, year)}）`;
         }
-        return `输入：$${inPrice} / 输出：$${outPrice}`;
+        return `输入：$${inPrice}${inSuffix} / 输出：$${outPrice}${outSuffix}`;
       }
+    },
+    // Input-only or Output-only pricing lines: "Input: $0.10" / "Output: $0.10/req"
+    {
+      name: "single_side_pricing_line",
+      regex: /^(Input|Output):\s*\$([\d.]+)(?:\/([a-z]+))?$/i,
+      replace: (_, side, price, unit) => {
+        const unitMap = { req: "次", min: "分钟", img: "张", image: "张", song: "首" };
+        const sideZh = side.toLowerCase() === "input" ? "输入" : "输出";
+        const suffix = unit ? `/${unitMap[unit.toLowerCase()] || unit}` : "";
+        return `${sideZh}：$${price}${suffix}`;
+      }
+    },
+    // Model alias & pointer descriptions
+    {
+      name: "model_points_to",
+      regex: /^Points to\s+(.+)$/i,
+      replace: (_, target) => `指向 ${target}`
+    },
+    {
+      name: "model_alias_latest",
+      regex: /^An alias to our latest\s+(.+?)\.?$/i,
+      replace: (_, target) => `指向最新 ${target} 的别名。`
+    },
+    // Model deprecation notice
+    {
+      name: "model_deprecated_shutdown",
+      regex: /^This model is deprecated and will be shut down on\s+([A-Za-z]+)\s+(\d{1,2}),?\s*(\d{4});\s*please switch to\s+(.+?)\.?$/i,
+      replace: (_, mon, day, year, target) => `此模型已弃用，将于 ${formatMonthDayYear(mon, day, year)}下线，请切换至 ${target}。`
+    },
+    // What's new model launch headings: "Gemini Live 1 is now available"
+    {
+      name: "model_now_available",
+      regex: /^(.+?)\s+is now available\.?$/i,
+      replace: (_, model) => `${model} 现已上线`
     },
     // Pricing per 1M tokens
     {

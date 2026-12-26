@@ -200,5 +200,20 @@
   "Image search": "图像搜索",
   "Video duration": "视频时长",
   "Video task": "视频任务",
-  "Unspecified": "未指定"
+  "Unspecified": "未指定",
+  "Close Run Safety Settings": "关闭运行安全设置",
+  "Adjust how likely you are to see responses that could be harmful. Content is blocked based on the probability that it is harmful. This only applies to text outputs.": "调整潜在有害内容的拦截严格程度。系统将根据内容存在危害的概率进行拦截。此设置仅适用于文本输出。",
+  "This only applies to text outputs.": "此设置仅适用于文本输出。",
+  "You are responsible for ensuring that safety settings for your intended use case comply with the": "您有责任确保所选安全设置符合您使用场景对应的",
+  "Use Policy": "使用政策",
+  "Enter a JSON schema": "输入 JSON Schema",
+  "Press Tab to use an example: { \"type\": \"object\", \"properties\": { \"response\": { \"type\": \"string\" } } }": "按 Tab 键填入示例：{ \"type\": \"object\", \"properties\": { \"response\": { \"type\": \"string\" } } }",
+  "Enter an": "请输入一个",
+  "OpenAPI schema object": "OpenAPI Schema 对象",
+  "to constrain the model output. See the": "以约束模型输出格式。详见",
+  "API documentation": "API 开发文档",
+  "for examples.": "以查看示例。",
+  "Lets you define functions that Gemini can call": "允许您定义可供 Gemini 调用的函数",
+  "Add function declaration": "添加函数声明",
+  "Enter a list of function declarations for the model to call upon. See the": "输入可供模型调用的函数声明列表。详见"
 }

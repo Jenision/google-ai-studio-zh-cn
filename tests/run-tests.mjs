@@ -350,6 +350,52 @@ test('translateText handles exact matches, subpages, hybrid mixed-language patte
     'Google 搜索联网增强 · 来源：Google 搜索',
   );
 
+  // Live DOM & screenshot audit fixes (main interface, tooltips, modals, model pricing & notices)
+  assert.equal(translateText('Build with').translated, '使用');
+  assert.equal(
+    translateText('An efficient model with cutting-edge intelligence for fast, dependable execution across...')
+      .translated,
+    '高效且具备前沿智能的模型，可在编程、智能体工作流和多模态知识任务中实现快速、可靠的执行。',
+  );
+  assert.equal(translateText('Set the thinking level').translated, '设置思考等级');
+  assert.equal(translateText('Adjust harmful response settings').translated, '调整有害回复的安全拦截设置');
+  assert.equal(
+    translateText('Truncate response including and after string').translated,
+    '当回复生成该文本序列时立即截断并停止输出',
+  );
+  assert.equal(
+    translateText('Maximum number of tokens in response').translated,
+    '单次回复允许生成的最大 Token 数量',
+  );
+  assert.equal(translateText('Drive').translated, '云端硬盘');
+  assert.equal(translateText('YouTube Video').translated, 'YouTube 视频');
+  assert.equal(translateText('Add function declaration').translated, '添加函数声明');
+  assert.equal(translateText('View All Libraries').translated, '查看全部客户端库');
+  assert.equal(translateText('Used when starting a new app').translated, '新建应用时默认使用');
+  assert.equal(translateText('Input: $0.10').translated, '输入：$0.10');
+  assert.equal(
+    translateText('<=200K tokens • Input: $2.00 / Output: $12.00').translated,
+    '≤200K Token • 输入：$2.00 / 输出：$12.00',
+  );
+  assert.equal(
+    translateText('Song generation (*Output per song) • Output: $0.10/req').translated,
+    '歌曲生成（*按单首歌曲计费） • 输出：$0.10/次',
+  );
+  assert.equal(
+    translateText(
+      'Session: $0.09/min audio, $0.105/min audio + video. Thinking: $1.50 input / $7.50 output per 1M tokens.',
+    ).translated,
+    '会话：纯音频 $0.09/分钟，音视频 $0.105/分钟。思考：每百万 Token 输入 $1.50 / 输出 $7.50。',
+  );
+  assert.equal(
+    translateText(
+      'This model is deprecated and will be shut down on January 30, 2027; please switch to gemini-3.8-flash.',
+    ).translated,
+    '此模型已弃用，将于 2027 年 1 月 30 日下线，请切换至 gemini-3.8-flash。',
+  );
+  assert.equal(translateText('Points to gemini-4-hydrogen').translated, '指向 gemini-4-hydrogen');
+  assert.equal(translateText('Gemini Live 1 is now available').translated, 'Gemini Live 1 现已上线');
+
   // Existing patterns regression checks
   assert.equal(translateText('EXPLORE').translated, '探索');
   assert.equal(translateText('New app').translated, '新建应用');
