@@ -1,8 +1,22 @@
 export const STORAGE_KEYS = {
-  ENABLED: 'aistudio_zh_enabled',
-  AUTO_TRANSLATE: 'aistudio_zh_auto_translate',
-  AUTO_CACHE: 'aistudio_zh_auto_cache_v1',
+  DICT_CACHE: 'aistudio_zh_dict_cache_v1',
+  DICT_LAST_CHECK: 'aistudio_zh_dict_last_check_v1',
+  AUTO_CACHE: 'aistudio_zh_auto_cache_v2',
 };
+
+export const DICT_RESOURCE_NAME = 'dictionaries';
+export const DICT_CHECK_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+export const AUTO_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+
+/* global __DICT_BRANCH__ */
+export const DICT_BRANCH = typeof __DICT_BRANCH__ === 'string' ? __DICT_BRANCH__ : 'dev';
+
+export function getDictRemoteBases(branch = DICT_BRANCH) {
+  return [
+    `https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/${branch}/dist`,
+    `https://cdn.jsdelivr.net/gh/Jenision/google-ai-studio-zh-cn@${branch}/dist`,
+  ];
+}
 
 export const NODE_TYPE_ELEMENT = 1;
 export const NODE_TYPE_TEXT = 3;
@@ -106,24 +120,54 @@ export const TOOLTIP_SELECTOR = [
   '[role="tooltip"]',
 ].join(', ');
 
-export const MODEL_DESC_CONTAINER_SELECTOR = [
+export const AUTO_TRANSLATE_WHITELIST_SELECTOR = [
+  // Model selector & model cards
   'ms-model-selector',
   'ms-model-selector-v3',
   'ms-model-card',
   'ms-model-empty-state',
-  'ms-navbar-promo-card',
-  'ms-run-settings',
   '[class*="model-selector"]',
   '[class*="model-card"]',
   '[class*="model-description"]',
   '[class*="model-info"]',
   '[class*="model-list"]',
   '[class*="model-option"]',
+  // Run settings, user settings & parameter/safety/schema explanations
+  'ms-run-settings',
+  'ms-user-settings',
+  'ms-settings',
+  'ms-settings-menu',
+  'ms-safety-settings',
   '[class*="run-settings"]',
+  '[class*="user-settings"]',
+  '[class*="settings-dialog"]',
+  '[class*="settings-panel"]',
+  '[class*="setting-description"]',
+  '[class*="safety-settings"]',
+  '[class*="structured-output"]',
+  '[class*="function-declarations"]',
+  '[class*="helper-text"]',
+  'mat-hint',
+  '.mat-mdc-form-field-hint',
+  // Dialogs & overlays
   'xap-inline-dialog-container',
   'mat-dialog-container',
   '.mat-mdc-dialog-container',
   '.cdk-overlay-pane',
+  '[role="dialog"]',
+  '[role="alertdialog"]',
+  // Updates / What's New / Promo / Empty states / Banners & notices
+  'ms-updates',
+  'ms-whats-new',
+  'ms-navbar-promo-card',
+  '[class*="whats-new"]',
+  '[class*="updates-drawer"]',
+  '[class*="empty-state"]',
+  '[class*="zero-state"]',
+  '[class*="promo-card"]',
+  '[class*="banner"]',
+  '[class*="disclaimer"]',
+  '[class*="notice"]',
 ].join(', ');
 
 export const AUTO_TRANSLATE_BLOCK_SELECTOR = [
@@ -144,13 +188,11 @@ export const AUTO_TRANSLATE_BLOCK_SELECTOR = [
   '[contenteditable="true"]',
   '.monaco-editor',
   '.cm-editor',
+  '.CodeMirror',
+  '.ace_editor',
+  '[data-file-path]',
+  '.file-tree-node',
 ].join(', ');
-
-export const SCANNER_HOST_ID = 'aistudio-zh-scanner-host';
-
-export const HIGHLIGHT_CLASS = 'aistudio-zh-untranslated-highlight';
-
-export const HIGHLIGHT_STYLE_ID = 'aistudio-zh-highlight-style';
 
 export const EXCLUDE_TEXT_SELECTOR = [
   'script',
@@ -199,7 +241,6 @@ export const EXCLUDE_TEXT_SELECTOR = [
   '.user-chunk-content',
   '.model-response-text',
   '[data-aistudio-zh-ignore]',
-  '#aistudio-zh-scanner-host',
 ].join(', ');
 
 export const EXCLUDE_ATTR_SELECTOR = [
@@ -217,5 +258,4 @@ export const EXCLUDE_ATTR_SELECTOR = [
   'ms-cmark-node',
   'ms-code-block',
   '[data-aistudio-zh-ignore]',
-  '#aistudio-zh-scanner-host',
 ].join(', ');

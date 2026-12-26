@@ -4,13 +4,11 @@
 <br>
 <div align="center">
 
-「 Google AI Studio 完整简体中文界面汉化油猴脚本 」
+「 Google AI Studio 轻量简体中文界面汉化油猴脚本 」
 
 </div>
 
 [📦 安装](#安装)
-
-[⚙ 设置](#设置)
 
 [📚 功能](#功能)
 
@@ -24,39 +22,26 @@
 需要浏览器装有 [Tampermonkey](https://www.tampermonkey.net/)、[Violentmonkey](https://violentmonkey.github.io/) 或 [ScriptCat](https://docs.scriptcat.org/) 插件，下方表格中挑一个链接安装。
 
 **注意事项**
-- 也可打开本仓库中的 [dist/google-ai-studio-zh-cn.user.js](dist/google-ai-studio-zh-cn.user.js)，复制全部代码并在脚本管理器中新建脚本粘贴保存。
-- 安装完成后，访问或刷新 [https://aistudio.google.com/](https://aistudio.google.com/) 即可生效。
-- 启用「模型简介/悬浮说明自动补译」功能访问外部翻译接口（`translate.googleapis.com`）时，脚本管理器可能会提示“脚本试图访问跨域资源”，请选择“始终允许”避免下次还提示。
+- 安装完成后，访问或刷新 [https://aistudio.google.com/](https://aistudio.google.com/) 即可生效；如需临时关闭，直接在脚本管理器中关闭本脚本开关即可。
+- 脚本通过 `@resource` 自带本地保底词典，并支持每周静默热更新词库与按需调用 Google 翻译接口补译长段说明。首次请求外部域名（`raw.githubusercontent.com`、`cdn.jsdelivr.net`、`translate.googleapis.com`）时，脚本管理器可能会提示“脚本试图访问跨域资源”，请选择“始终允许”。
 
 | 正式版 (jsDelivr 源) | 正式版 (GitHub 源) | 预览版 (dev 分支) |
 | --- | --- | --- |
 | [安装](https://cdn.jsdelivr.net/gh/Jenision/google-ai-studio-zh-cn@main/dist/google-ai-studio-zh-cn.user.js) | [安装](https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/main/dist/google-ai-studio-zh-cn.user.js) | [安装](https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/dev/dist/google-ai-studio-zh-cn.user.js) |
 
-# 设置
-脚本启用后，在 [Google AI Studio](https://aistudio.google.com/) 页面点击浏览器工具栏中的脚本管理器图标，即可在油猴菜单中使用以下 6 项控制功能：
-
-- `✅ 汉化已开启（点击暂停）` / `⏸️ 汉化已暂停（点击开启）`：一键热切换并无损还原英文原貌。
-- `🔄 立即重新扫描汉化`：手动全量重扫当前页面。
-- `🔍 扫描页面未汉化词条`：Shadow DOM 隔离弹窗，支持关键词搜索、**「仅显示可见文本（隐藏无障碍标签）」** 过滤、复制单条或完整 JSON 模板及导出 `.json` 文件。
-- `🖍️ 高亮/取消高亮未汉化元素`：在页面上用橙色虚线框标出未汉化 UI 元素。
-- `🌐 模型简介/悬浮说明自动补译：已开启 / 已关闭`：随时开关自动补译。
-- `🗑️ 清空自动补译缓存`：清除本地自动补译缓存并刷新翻译。
-
 # 功能
-- **11 大模块化 JSON 词库 + 50+ 动态与中英混排正则规则**：
-  - 覆盖侧边栏导航与资源库、Playground 对话工作区、零状态卡片、系统指令弹窗、快捷命令面板（`Ctrl + /`）。
-  - 覆盖多模态运行设置（文本、Images 图像、Video 视频、Audio 实时语音、Decisions 决策）、用户设置 4 大标签页（General / Playground / Build / Privacy）、模型选择弹窗与价格/发布日期提示。
-  - 覆盖 Build 应用构建首页、我的应用、应用广场与 App IDE、开发者后台（API 密钥、项目、用量、速率限制、支出、结算、智能体、调用日志）。
+- **核心逻辑与词库彻底解耦（保底 + 每周静默热更新）**：
+  - 安装脚本时通过 `@resource` 同步缓存保底词典，打开页面零闪烁、断网可用。
+  - 每周在后台静默检查一次轻量清单 `dict-manifest.json`（优先 `GitHub Raw`，失败自动切换 `jsDelivr` 兜底），词库有更新时自动热拉取 `dictionaries.json` 生效，无需更新油猴脚本。
+  - 零油猴菜单项、零弹窗干扰、零全局变量污染，极致轻便。
+- **10 大短词条 JSON 词库 + 60+ 通用动态模板正则**：
+  - 精准覆盖侧边栏导航、Playground 对话工作区、多模态运行设置、用户设置、模型选择弹窗、Build 应用构建与 IDE、开发者后台（API 密钥、用量、速率限制、结算、智能体、日志）及文档导航外壳。
+  - 通用正则覆盖 Token 计数、价格行（`$X / $Y`）、发布日期、相对时间、思考时长、快捷键与中英混排模板。
   - **文档中心路由级隔离**：在 `/docs`、`/api-reference`、`/learn` 页面仅汉化侧边栏分类、网页标题与外壳导航，技术文档正文与 API 参数保持英文原貌。
-- **零闪烁浮层与悬浮说明翻译**：
-  - 针对 Angular CDK 浮层（`.cdk-overlay-container`）、Google 内部弹层（`xap-inline-dialog-container`）、下拉菜单、对话框及 Tooltip 悬浮提示启用同步即时汉化。
-- **安全精准的 DOM 替换**：
-  - 仅原位修改 `Text.nodeValue` 及 `placeholder` / `title` / `aria-label` / `mattooltip` 属性，不破坏 Angular 数据绑定。
-  - 严格跳过 `.notranslate`、`<mat-icon>`、`.material-symbols-*`、`.google-symbols` 图标字体，防止图标异常。
-  - 严格保护用户提示词正文、模型回复 Markdown（`ms-cmark-node`）、代码块（`<pre>` / `<code>` / Monaco / CodeMirror）及可编辑区域。
-  - 基于 `WeakMap` 记录原文，切换暂停时无损还原英文原貌，避免内存泄漏。
-- **按需缓存自动补译（可选，默认开启）**：
-  - 对词库尚未收录的新上线模型简介与悬浮提示，通过 `GM_xmlhttpRequest` 自动翻译并持久化缓存至本地存储（`GM_setValue`），同一词条仅请求一次，绝不触碰聊天内容、文档正文与代码区。
+- **白名单长句自动补译 + 术语纠偏 + 智能缓存**：
+  - 词库专注维护短词条，大段说明（悬浮提示、模型简介、设置说明、弹窗提示、更新公告、空状态引导）交由 Google 免费翻译接口按需补译。
+  - 翻译结果读取时动态套用可热更新的术语纠偏表（`glossary.json`，如 `令牌 → Token`、`双子座 → Gemini`、`游乐场 → Playground`），并缓存在本地（最多 500 条，30 天自动过期刷新）。
+  - 严格屏蔽聊天记录、系统提示词、历史记录、输入框、代码编辑器（Monaco / CodeMirror）、`.notranslate`、图标字体及文档正文，绝不触碰隐私与代码内容。
 
 # 兼容性
 
@@ -65,10 +50,11 @@
 
 # 版本历史
 
-当前项目处于 **模块化重构与全站汉化测试阶段**（当前开发版本号冻结为 `1.0.0-dev`），所有功能优化、词库补充与问题修复均在 `dev` 分支迭代，待完整验收通过后统一合并至 `main` 并正式发版。
+当前项目处于 **架构解耦与全站汉化测试阶段**（当前开发版本号冻结为 `1.0.0-dev`），所有功能优化、词库补充与问题修复均在 `dev` 分支迭代，待完整验收通过后统一合并至 `main` 并正式发版。
 
 ## 开发与发版规范
-- **构建与测试**：修改 `src/` 源码或 `src/dictionaries/data/` JSON 词库后，运行 `npm ci && npm run build` 生成 `dist/google-ai-studio-zh-cn.user.js`，运行 `npm test` 执行单元测试（或运行 `npm run check` 一键构建与校验）。
+- **构建与测试**：修改 `src/` 源码或词库 JSON 后，运行 `npm ci && npm run build` 生成 `dist/google-ai-studio-zh-cn.user.js`、`dist/dictionaries.json` 与 `dist/dict-manifest.json`，运行 `npm test` 执行单元测试（或运行 `npm run check` 一键构建与校验）。
+- **分支与词库地址自动绑定**：构建时自动根据版本号切换词库分支——带 `-dev` 的测试版指向 `dev` 分支，正式版指向 `main` 分支，发版时无需手动修改 URL。
 - **分支策略**：日常开发与 Bug 修复均在 `dev` 分支进行；`main` 仅在确认稳定发版时合并更新。
 - **版本号冻结**：开发期间保持 `1.0.0-dev` 不变，不递增版本号、不写入版本历史；仅在正式发版时统一更新版本号与变更日志并打 Tag。
 
@@ -81,16 +67,16 @@
 ## 参与项目
 
 ### 本地开发与构建
-项目采用 **ESM + JSON 词库 + esbuild** 极简工程架构（仅 `esbuild` 一个开发依赖，零运行时依赖）：
+项目采用 **ESM + 模块化 JSON 词库 + esbuild** 极简架构（仅 `esbuild` 一个开发依赖，零运行时依赖）：
 
 ```bash
 # 安装开发依赖（esbuild）
 npm ci
 
-# 开发监听模式（修改源码或 JSON 词库后自动校验并重新打包）
+# 开发监听模式（修改源码或词库 JSON 后自动校验并重新打包）
 npm run dev
 
-# 构建未压缩可读单文件油猴脚本到 dist/google-ai-studio-zh-cn.user.js
+# 构建核心脚本与独立词典产物到 dist/
 npm run build
 
 # 运行单元测试与产物 VM 沙盒测试
@@ -105,52 +91,51 @@ npm run check
 google-ai-studio-zh-cn/
 ├── .github/workflows/ci.yml            # GitHub Actions 自动构建与测试流水线
 ├── src/
-│   ├── meta.js                         # UserScript 元信息头
-│   ├── config.js                       # 选择器白/黑名单、浮层配置与文档路由守卫
-│   ├── main.js                         # 入口、SPA 路由监听与调试接口
+│   ├── meta.js                         # UserScript 元信息头生成与分支解析
+│   ├── config.js                       # 白/黑名单选择器、缓存周期与文档路由守卫
+│   ├── main.js                         # 极简入口与 SPA 路由监听
 │   ├── core/
-│   │   ├── translator.js               # 增量 DOM 汉化引擎与无损还原
-│   │   ├── auto-translator.js          # 模型简介/悬浮提示缓存自动补译
-│   │   ├── scanner.js                  # 未汉化词条扫描器与导出弹窗
-│   │   ├── scanner-styles.js           # 扫描器 Shadow DOM 独立样式
-│   │   └── menu.js                     # 油猴菜单控制器
+│   │   ├── dict-loader.js              # @resource 保底 + 每周双源热更新加载器
+│   │   ├── translator.js               # 增量 DOM 汉化引擎
+│   │   └── auto-translator.js          # 白名单长句自动补译、30 天缓存与动态术语纠偏
 │   └── dictionaries/
 │       ├── data/
-│       │   ├── common.json             # 通用按钮、状态、时间与套餐提示
+│       │   ├── common.json             # 通用按钮、状态与时间短词条
 │       │   ├── navigation.json         # 侧边栏、顶部导航、底栏与资源库
 │       │   ├── workspace.json          # Playground 工作区、指令弹窗与命令面板
-│       │   ├── run-settings.json       # 运行设置、参数、工具与安全设置
+│       │   ├── run-settings.json       # 运行设置、参数、工具与安全设置短词条
 │       │   ├── explore-media.json      # 实时语音、图像/视频/音频生成
 │       │   ├── build-ide.json          # Build 首页、我的应用、应用广场与 IDE
-│       │   ├── user-settings.json      # 用户设置弹窗（4 大标签页）
+│       │   ├── user-settings.json      # 用户设置弹窗短词条
 │       │   ├── dashboard-api.json      # 开发者后台、API 密钥、用量、智能体与日志
 │       │   ├── docs-nav.json           # 文档中心侧边栏分类、标题与外壳导航
-│       │   ├── models.json             # 模型选择弹窗与模型简介
-│       │   └── tooltips.json           # 运行设置与工作区悬浮说明
+│       │   └── models.json             # 模型选择弹窗短标签
+│       ├── glossary.json               # 机翻术语纠偏表（随远程词典一起热更新）
 │       ├── patterns.js                 # 动态文本与中英混排正则匹配规则
-│       └── index.js                    # 词库聚合与匹配管线
-├── scripts/build.mjs                   # esbuild 打包脚本与词库冲突/版本校验插件
+│       └── index.js                    # 运行时词典存储、术语纠偏与匹配管线
+├── scripts/build.mjs                   # esbuild 打包脚本、冲突/幂等校验与词典清单生成
 ├── tests/run-tests.mjs                 # 单元测试与产物沙盒测试
-├── dist/google-ai-studio-zh-cn.user.js # 构建生成的完整可读单文件脚本
+├── dist/
+│   ├── google-ai-studio-zh-cn.user.js  # 轻量可读核心油猴脚本
+│   ├── dictionaries.json               # 合并压缩的独立总词典（短词条 + 术语纠偏表）
+│   └── dict-manifest.json              # 词典版本与哈希清单（供每周检查更新）
 ├── LICENSE                             # MIT 开源协议
 └── package.json
 ```
 
-### 贡献词库
-当 Google AI Studio 上线新界面或新词条时：
-1. 点击油猴菜单中的 **「🔍 扫描页面未汉化词条」**；
-2. 勾选 **「仅显示可见文本（隐藏无障碍标签）」** 并点击 **「复制 JSON 模板」**；
-3. 将译文直接合入 `src/dictionaries/data/` 对应 JSON 文件，运行 `npm run check` 验证无重复键与冲突后提交 PR 即可。
+### 维护与贡献词库
+1. 短词条、按钮、菜单直接编辑 `src/dictionaries/data/` 对应 JSON 文件；
+2. 如需修正机翻长句中的专业用词，编辑 `src/dictionaries/glossary.json`；
+3. 运行 `npm run check` 验证无重复键、无大小写冲突、术语表幂等且全部单测通过后提交即可。
 
 # 隐私声明
-本脚本不收集任何统计数据，所有设置与缓存均保存在本地。声明的油猴权限及用途如下：
+本脚本不收集任何统计数据，所有缓存均保存在浏览器本地。声明的油猴权限及用途如下：
 
 | 声明权限 | 用途说明 |
 | --- | --- |
-| `GM_getValue` / `GM_setValue` | 保存汉化开关状态、自动补译开关及本地翻译缓存 |
-| `GM_registerMenuCommand` / `GM_unregisterMenuCommand` | 在油猴扩展菜单中注册与动态更新控制项 |
-| `GM_setClipboard` | 在未汉化扫描器中一键复制 JSON 词库模板 |
-| `GM_xmlhttpRequest`（`@connect translate.googleapis.com`） | 仅用于按需翻译未收录的模型简介与悬浮提示词条，**绝不读取或发送用户的对话内容、文档正文、提示词或 API 密钥** |
+| `GM_getValue` / `GM_setValue` | 缓存热更新词典、上次检查时间戳及 30 天自动翻译缓存 |
+| `GM_getResourceText` | 同步读取安装脚本时自带的本地保底词典 |
+| `GM_xmlhttpRequest` | 仅访问 `raw.githubusercontent.com` / `cdn.jsdelivr.net` 检查更新词库，及访问 `translate.googleapis.com` 补译白名单区域的长段 UI 说明，**绝不读取或发送用户的对话内容、文档正文、提示词或 API 密钥** |
 
 # 开源许可
 

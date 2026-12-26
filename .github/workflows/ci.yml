@@ -29,5 +29,5 @@ jobs:
       - name: Build and run tests
         run: npm run check
 
-      - name: Verify dist bundle is up to date
-        run: git diff --exit-code dist/google-ai-studio-zh-cn.user.js
+      - name: Verify dist artifacts are up to date
+        run: git diff --exit-code dist/

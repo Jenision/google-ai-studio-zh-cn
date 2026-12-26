@@ -1,41 +1,55 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
-import { USER_SCRIPT_META } from '../src/meta.js';
+import {
+  USER_SCRIPT_VERSION,
+  buildUserScriptMeta,
+  resolveBranchFromVersion,
+} from '../src/meta.js';
 import { DICTIONARY_FILES, REGEX_PATTERNS } from '../src/dictionaries/index.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const SRC_DIR = path.join(ROOT_DIR, 'src');
-const DICT_DATA_DIR = path.join(SRC_DIR, 'dictionaries', 'data');
+const DICT_DIR = path.join(SRC_DIR, 'dictionaries');
+const DICT_DATA_DIR = path.join(DICT_DIR, 'data');
+const GLOSSARY_FILE = path.join(DICT_DIR, 'glossary.json');
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
-const OUTPUT_FILE = path.join(DIST_DIR, 'google-ai-studio-zh-cn.user.js');
+const OUTPUT_SCRIPT = path.join(DIST_DIR, 'google-ai-studio-zh-cn.user.js');
+const OUTPUT_DICT = path.join(DIST_DIR, 'dictionaries.json');
+const OUTPUT_MANIFEST = path.join(DIST_DIR, 'dict-manifest.json');
 
 const IS_WATCH = process.argv.includes('--watch');
 
 function validateVersionSync() {
   const pkgPath = path.join(ROOT_DIR, 'package.json');
   const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
-  const metaPath = path.join(SRC_DIR, 'meta.js');
-  const metaRaw = fs.readFileSync(metaPath, 'utf8');
-  const metaMatch = metaRaw.match(/\/\/\s*@version\s+([^\s]+)/);
-  const metaVersion = metaMatch ? metaMatch[1].trim() : '';
-
-  if (!metaVersion || metaVersion !== pkg.version) {
+  if (!USER_SCRIPT_VERSION || USER_SCRIPT_VERSION !== pkg.version) {
     throw new Error(
-      `Version mismatch: package.json (${pkg.version}) !== src/meta.js (@version ${metaVersion})`,
+      `Version mismatch: package.json (${pkg.version}) !== src/meta.js (${USER_SCRIPT_VERSION})`,
     );
   }
   return pkg.version;
 }
 
-function validateDictionariesFromDisk() {
+function applyGlossaryPairs(text, pairs) {
+  let out = String(text || '');
+  for (const [from, to] of pairs) {
+    if (out.includes(from)) {
+      out = out.split(from).join(to);
+    }
+  }
+  return out;
+}
+
+function loadAndValidateDictionaries() {
   const seen = new Map();
   const seenLower = new Map();
+  const exact = {};
   const errors = [];
-  let totalEntries = 0;
 
   const diskFiles = fs
     .readdirSync(DICT_DATA_DIR)
@@ -54,7 +68,7 @@ function validateDictionariesFromDisk() {
     }
   }
 
-  for (const file of expectedFiles) {
+  for (const file of DICTIONARY_FILES) {
     const absPath = path.join(DICT_DATA_DIR, file);
     if (!fs.existsSync(absPath)) {
       continue;
@@ -72,7 +86,6 @@ function validateDictionariesFromDisk() {
     }
 
     for (const [key, value] of Object.entries(dict)) {
-      totalEntries += 1;
       if (key !== key.trim() || !key) {
         errors.push(`[${file}] Invalid or untrimmed key: ${JSON.stringify(key)}`);
       }
@@ -86,6 +99,7 @@ function validateDictionariesFromDisk() {
         );
       } else {
         seen.set(key, { file, value });
+        exact[key] = value;
       }
 
       const lowerKey = key.replace(/\s+/g, ' ').trim().toLowerCase();
@@ -102,6 +116,36 @@ function validateDictionariesFromDisk() {
     }
   }
 
+  let glossary = {};
+  if (!fs.existsSync(GLOSSARY_FILE)) {
+    errors.push('Missing glossary file: src/dictionaries/glossary.json');
+  } else {
+    try {
+      const parsedGlossary = JSON.parse(fs.readFileSync(GLOSSARY_FILE, 'utf8'));
+      if (!parsedGlossary || typeof parsedGlossary !== 'object' || Array.isArray(parsedGlossary)) {
+        errors.push('[glossary.json] Root value must be a JSON object');
+      } else {
+        glossary = parsedGlossary;
+        const pairs = Object.entries(glossary).sort((a, b) => b[0].length - a[0].length);
+        for (const [from, to] of pairs) {
+          if (!from || from !== from.trim() || typeof to !== 'string' || !to.trim()) {
+            errors.push(`[glossary.json] Invalid entry: ${JSON.stringify(from)} -> ${JSON.stringify(to)}`);
+          } else {
+            const once = applyGlossaryPairs(from, pairs);
+            const twice = applyGlossaryPairs(once, pairs);
+            if (once !== twice) {
+              errors.push(
+                `[glossary.json] Non-idempotent rule for ${JSON.stringify(from)}: ${JSON.stringify(once)} -> ${JSON.stringify(twice)}`,
+              );
+            }
+          }
+        }
+      }
+    } catch (err) {
+      errors.push(`[glossary.json] Invalid JSON: ${err.message}`);
+    }
+  }
+
   for (const pattern of REGEX_PATTERNS) {
     if (!pattern.name || !(pattern.regex instanceof RegExp) || typeof pattern.replace !== 'function') {
       errors.push(`Invalid regex pattern entry: ${JSON.stringify(pattern?.name)}`);
@@ -113,23 +157,76 @@ function validateDictionariesFromDisk() {
   }
 
   return {
-    moduleCount: expectedFiles.length,
-    totalEntries,
-    patternCount: REGEX_PATTERNS.length,
+    exact,
+    glossary,
+    stats: {
+      moduleCount: DICTIONARY_FILES.length,
+      entryCount: Object.keys(exact).length,
+      glossaryCount: Object.keys(glossary).length,
+      patternCount: REGEX_PATTERNS.length,
+    },
   };
 }
 
-function createValidationPlugin() {
+function emitDictionaryArtifacts(version, exact, glossary) {
+  const canonical = JSON.stringify({ exact, glossary });
+  const hash = crypto.createHash('sha256').update(canonical, 'utf8').digest('hex').slice(0, 12);
+
+  let updatedAt = Date.now();
+  if (fs.existsSync(OUTPUT_MANIFEST)) {
+    try {
+      const prev = JSON.parse(fs.readFileSync(OUTPUT_MANIFEST, 'utf8'));
+      if (
+        prev &&
+        prev.hash === hash &&
+        prev.version === version &&
+        typeof prev.updatedAt === 'number' &&
+        Number.isFinite(prev.updatedAt) &&
+        prev.updatedAt > 0
+      ) {
+        updatedAt = prev.updatedAt;
+      }
+    } catch {
+      // Regenerate timestamp if existing manifest is malformed
+    }
+  }
+
+  const dictPayload = {
+    version,
+    hash,
+    updatedAt,
+    exact,
+    glossary,
+  };
+
+  const manifestPayload = {
+    version,
+    hash,
+    updatedAt,
+    entryCount: Object.keys(exact).length,
+    glossaryCount: Object.keys(glossary).length,
+  };
+
+  fs.mkdirSync(DIST_DIR, { recursive: true });
+  fs.writeFileSync(OUTPUT_DICT, `${JSON.stringify(dictPayload)}\n`, 'utf8');
+  fs.writeFileSync(OUTPUT_MANIFEST, `${JSON.stringify(manifestPayload, null, 2)}\n`, 'utf8');
+
+  return manifestPayload;
+}
+
+function createBuildPlugin(version, branch) {
   let latestStats = null;
-  let latestVersion = '';
+  let latestManifest = null;
 
   return {
-    name: 'aistudio-zh-validate',
+    name: 'aistudio-zh-build',
     setup(build) {
       build.onStart(() => {
         try {
-          latestVersion = validateVersionSync();
-          latestStats = validateDictionariesFromDisk();
+          validateVersionSync();
+          const { exact, glossary, stats } = loadAndValidateDictionaries();
+          latestManifest = emitDictionaryArtifacts(version, exact, glossary);
+          latestStats = stats;
           return undefined;
         } catch (err) {
           return {
@@ -146,19 +243,20 @@ function createValidationPlugin() {
           }
           return;
         }
-        const sizeKb = (fs.statSync(OUTPUT_FILE).size / 1024).toFixed(2);
+        const scriptKb = (fs.statSync(OUTPUT_SCRIPT).size / 1024).toFixed(2);
+        const dictKb = (fs.statSync(OUTPUT_DICT).size / 1024).toFixed(2);
         console.log(
-          `Built v${latestVersion} -> ${OUTPUT_FILE} (${sizeKb} KB) | ${latestStats.moduleCount} JSON dicts, ${latestStats.totalEntries} exact entries, ${latestStats.patternCount} regex patterns`,
+          `Built v${version} [${branch}] -> script ${scriptKb} KB + dict ${dictKb} KB (hash ${latestManifest.hash}) | ${latestStats.moduleCount} JSON dicts, ${latestStats.entryCount} entries, ${latestStats.glossaryCount} glossary rules, ${latestStats.patternCount} regex patterns`,
         );
       });
     },
   };
 }
 
-function createBuildOptions() {
+function createBuildOptions(version, branch) {
   return {
     entryPoints: [path.join(SRC_DIR, 'main.js')],
-    outfile: OUTPUT_FILE,
+    outfile: OUTPUT_SCRIPT,
     bundle: true,
     format: 'iife',
     platform: 'browser',
@@ -166,22 +264,43 @@ function createBuildOptions() {
     charset: 'utf8',
     minify: false,
     legalComments: 'none',
+    define: {
+      __DICT_BRANCH__: JSON.stringify(branch),
+    },
     banner: {
-      js: `${USER_SCRIPT_META.trim()}\n`,
+      js: `${buildUserScriptMeta(version).trim()}\n`,
     },
     logLevel: 'silent',
-    plugins: [createValidationPlugin()],
+    plugins: [createBuildPlugin(version, branch)],
   };
 }
 
 async function run() {
+  const version = validateVersionSync();
+  const branch = resolveBranchFromVersion(version);
   fs.mkdirSync(DIST_DIR, { recursive: true });
-  const options = createBuildOptions();
+  const options = createBuildOptions(version, branch);
 
   if (IS_WATCH) {
     const ctx = await esbuild.context(options);
     await ctx.watch();
-    console.log('Watching src/ for changes (Ctrl+C to stop)...');
+
+    let debounceTimer = null;
+    const triggerRebuild = () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        ctx.rebuild().catch((err) => console.error(err.message || err));
+      }, 100);
+    };
+
+    fs.watch(DICT_DATA_DIR, { persistent: false }, triggerRebuild);
+    fs.watch(DICT_DIR, { persistent: false }, (_event, filename) => {
+      if (filename === 'glossary.json') {
+        triggerRebuild();
+      }
+    });
+
+    console.log('Watching src/ and dictionaries for changes (Ctrl+C to stop)...');
     return;
   }
 

@@ -6,7 +6,6 @@ import {
   NODE_TYPE_FRAGMENT,
   NODE_TYPE_TEXT,
   OVERLAY_IMMEDIATE_SELECTOR,
-  SCANNER_HOST_ID,
   TRANSLATABLE_ATTRS,
   isExcludedElement,
   isSkippedDocsBodyElement,
@@ -34,20 +33,6 @@ export class TranslatorEngine {
     this.originalAttrMap = new WeakMap();
     this.originalTitle = null;
     this.translatedTitle = null;
-  }
-
-  isTranslatedTextNode(node) {
-    const record = this.originalTextMap.get(node);
-    return Boolean(record && node.nodeValue === record.translated);
-  }
-
-  isTranslatedAttribute(el, attr) {
-    const attrMap = this.originalAttrMap.get(el);
-    if (!attrMap) {
-      return false;
-    }
-    const record = attrMap.get(attr);
-    return Boolean(record && el.getAttribute(attr) === record.translated);
   }
 
   translateTextNode(node) {
@@ -86,7 +71,7 @@ export class TranslatorEngine {
       return true;
     }
 
-    if (this.autoTranslator && this.autoTranslator.isEnabled()) {
+    if (this.autoTranslator) {
       const wsMatch = current.match(/^(\s*)([\s\S]*?)(\s*)$/);
       const leading = wsMatch ? wsMatch[1] : '';
       const core = wsMatch ? wsMatch[2] : current;
@@ -129,7 +114,6 @@ export class TranslatorEngine {
       return false;
     }
     if (
-      el.id === SCANNER_HOST_ID ||
       isExcludedElement(el, EXCLUDE_ATTR_SELECTOR) ||
       isSkippedDocsBodyElement(el, this.doc)
     ) {
@@ -205,9 +189,6 @@ export class TranslatorEngine {
     }
 
     if (root.nodeType === NODE_TYPE_ELEMENT) {
-      if (root.id === SCANNER_HOST_ID) {
-        return;
-      }
       this.translateAttributes(root);
 
       const skipChildrenText =
@@ -256,9 +237,6 @@ export class TranslatorEngine {
     }
 
     if (root.nodeType === NODE_TYPE_ELEMENT) {
-      if (root.id === SCANNER_HOST_ID) {
-        return;
-      }
       const attrMap = this.originalAttrMap.get(root);
       if (attrMap) {
         for (const [attr, record] of attrMap.entries()) {

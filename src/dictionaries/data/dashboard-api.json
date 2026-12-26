@@ -187,8 +187,6 @@
   "Gemini API Usage": "Gemini API 用量",
   "Gemini API Rate Limits": "Gemini API 速率限制",
   "Gemini API Billing": "Gemini API 结算",
-  "Usage data may take up to 15 minutes to update.": "用量数据更新最多可能存在 15 分钟延迟。",
-  "Usage data may take up to 15 minutes to update and may not reflect real-time consumption.": "用量数据更新最多可能存在 15 分钟延迟，可能无法反映实时消耗情况。",
   "No logs yet": "暂无调用日志",
   "No projects yet": "暂无项目",
   "Agent dashboard": "智能体仪表盘",

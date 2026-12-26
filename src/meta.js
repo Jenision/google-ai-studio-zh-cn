@@ -1,18 +1,30 @@
-export const USER_SCRIPT_META = `// ==UserScript==
+export const USER_SCRIPT_VERSION = '1.0.0-dev';
+
+export function resolveBranchFromVersion(version = USER_SCRIPT_VERSION) {
+  return String(version || '').includes('-dev') ? 'dev' : 'main';
+}
+
+export function buildUserScriptMeta(version = USER_SCRIPT_VERSION) {
+  const branch = resolveBranchFromVersion(version);
+  const resourceUrl = `https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/${branch}/dist/dictionaries.json`;
+
+  return `// ==UserScript==
 // @name         Google AI Studio 完整汉化
 // @namespace    https://github.com/Jenision/google-ai-studio-zh-cn
-// @version      1.0.0-dev
-// @description  Google AI Studio (aistudio.google.com) 界面完整简体中文汉化，覆盖侧边栏、Playground 对话与多模态（图像/视频/实时语音/决策）、用户设置、模型选择与简介、悬浮说明、Build 应用构建与 IDE、开发者后台（API 密钥/用量/速率/智能体/日志）及文档导航外壳，内置菜单开关、未汉化词条扫描与按需缓存补译。
+// @version      ${version}
+// @description  Google AI Studio (aistudio.google.com) 轻量简体中文界面汉化，核心脚本与远程词库解耦，内置保底词典并支持每周静默热更新，长段说明由翻译引擎按白名单自动补译并结合术语表纠偏。
 // @author       AI Studio ZH-CN
 // @license      MIT
 // @match        https://aistudio.google.com/*
 // @icon         https://www.gstatic.com/aistudio/ai_studio_favicon_2_32x32.png
+// @resource     dictionaries ${resourceUrl}
 // @grant        GM_getValue
 // @grant        GM_setValue
-// @grant        GM_registerMenuCommand
-// @grant        GM_unregisterMenuCommand
-// @grant        GM_setClipboard
+// @grant        GM_getResourceText
 // @grant        GM_xmlhttpRequest
+// @connect      raw.githubusercontent.com
+// @connect      cdn.jsdelivr.net
 // @connect      translate.googleapis.com
 // @run-at       document-idle
 // ==/UserScript==`;
+}

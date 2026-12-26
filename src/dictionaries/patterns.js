@@ -367,14 +367,6 @@ export const REGEX_PATTERNS = [
     replace: (_, num) => `跳转到第 ${num} 页`,
   },
 
-  // Truncated / full model card description (card truncates right after "across...")
-  {
-    name: 'model_desc_hydrogen_prefix',
-    regex: /^An efficient model with cutting-edge intelligence for fast,\s*dependable execution across.*$/i,
-    replace: () =>
-      '高效且具备前沿智能的模型，可在编程、智能体工作流和多模态知识任务中实现快速、可靠的执行。',
-  },
-
   // Live duplex session pricing: "Session: $0.09/min audio, $0.105/min audio + video. Thinking: $1.50 input / $7.50 output per 1M tokens."
   {
     name: 'live_duplex_session_pricing',
@@ -534,13 +526,6 @@ export const REGEX_PATTERNS = [
     name: 'single_model_pricing_bill',
     regex: /^This model uses\s+(.+?)\s+pricing\.$/i,
     replace: (_, model) => `此模型按 ${model} 计费。`,
-  },
-
-  // Truncated / preview model descriptions
-  {
-    name: 'model_desc_neon_prefix',
-    regex: /^Frontier-level intelligence with fast end-to-end task completion across complex.*$/i,
-    replace: () => '具备前沿级智能，擅长在复杂推理、编程与智能体任务中快速完成端到端交付。',
   },
 
   // Plus-prefixed known UI labels (e.g. "+ New app", "+ Create new instruction", "+ New chat prompt")

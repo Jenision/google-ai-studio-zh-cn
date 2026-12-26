@@ -1,24 +1,25 @@
 import {
+  AUTO_CACHE_TTL_MS,
   AUTO_TRANSLATE_BLOCK_SELECTOR,
+  AUTO_TRANSLATE_WHITELIST_SELECTOR,
   EXCLUDE_TEXT_SELECTOR,
   MAX_TEXT_LENGTH,
-  MODEL_DESC_CONTAINER_SELECTOR,
   STORAGE_KEYS,
   TOOLTIP_SELECTOR,
   isExcludedElement,
   isSkippedDocsBodyElement,
 } from '../config.js';
+import { applyGlossary } from '../dictionaries/index.js';
 
 const CJK_RE = /[\u4e00-\u9fff]/;
 const LATIN_WORD_RE = /[A-Za-z]{2,}/g;
 const URL_OR_EMAIL_RE = /(?:https?:\/\/|mailto:|wss?:\/\/|[^\s@]+@[^\s@]+\.[^\s@]+)/i;
 const MODEL_ID_ONLY_RE = /^(?:gemini|gemma|imagen|veo|lyria|antigravity|deep-research)[a-z0-9._/-]*$/i;
 const DESC_HINT_RE =
-  /\b(?:model|models|agent|agents|pricing|bill|bills|intelligence|reasoning|optimized|multimodal|tokens?|generation|latency|tasks?|workflows?|audio|video|image|music|coding|speed|efficiency|context|search|research|resolution|developers?|responses?|thinking|safety|schema|function|prompt|instructions|storage|limit|environment|autonomous|comprehensive|understanding|configured)\b/i;
+  /\b(?:model|models|agent|agents|pricing|bill|bills|intelligence|reasoning|optimized|multimodal|tokens?|generation|latency|tasks?|workflows?|audio|video|image|music|coding|speed|efficiency|context|search|research|resolution|developers?|responses?|thinking|safety|schema|function|prompt|instructions|storage|limit|environment|autonomous|comprehensive|understanding|configured|harmful|blocked|probability|browser|scrollbar|operators|snippets|email|sidebar|settings|updates?|minutes?|real-time|consumption|automatically|available)\b/i;
 
-function normalizeAutoText(zh) {
+function normalizeRawText(zh) {
   return String(zh || '')
-    .replace(/令牌/g, 'Token')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -41,17 +42,22 @@ export class AutoTranslator {
         : typeof globalThis.GM_xmlhttpRequest === 'function'
           ? globalThis.GM_xmlhttpRequest.bind(globalThis)
           : null;
+    this.now = options.now || (() => Date.now());
     this.maxCacheEntries = options.maxCacheEntries || 500;
-    this.enabled =
-      options.enabled !== undefined
-        ? Boolean(options.enabled)
-        : Boolean(this.getValue(STORAGE_KEYS.AUTO_TRANSLATE, true));
+    this.cacheTtlMs = options.cacheTtlMs ?? AUTO_CACHE_TTL_MS;
     this.cache = new Map();
     this.inFlight = new Map();
     this.queue = [];
     this.activeCount = 0;
     this.maxConcurrent = 4;
     this.loadCache();
+  }
+
+  isExpired(ts) {
+    if (this.cacheTtlMs <= 0) {
+      return false;
+    }
+    return this.now() - ts > this.cacheTtlMs;
   }
 
   loadCache() {
@@ -61,12 +67,25 @@ export class AutoTranslator {
         return;
       }
       const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') {
-        for (const [k, v] of Object.entries(parsed)) {
-          if (typeof k === 'string' && typeof v === 'string' && v.trim()) {
-            this.cache.set(k, v);
-          }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return;
+      }
+      let pruned = false;
+      for (const [k, entry] of Object.entries(parsed)) {
+        if (typeof k !== 'string' || !entry || typeof entry !== 'object') {
+          pruned = true;
+          continue;
         }
+        const rawText = typeof entry.raw === 'string' ? entry.raw.trim() : '';
+        const ts = typeof entry.ts === 'number' && Number.isFinite(entry.ts) ? entry.ts : 0;
+        if (!rawText || !ts || this.isExpired(ts)) {
+          pruned = true;
+          continue;
+        }
+        this.cache.set(k, { raw: rawText, ts });
+      }
+      if (pruned) {
+        this.saveCache();
       }
     } catch {
       // Ignore malformed cache
@@ -86,22 +105,17 @@ export class AutoTranslator {
     }
   }
 
-  isEnabled() {
-    return this.enabled;
-  }
-
-  setEnabled(next) {
-    this.enabled = Boolean(next);
-    this.setValue(STORAGE_KEYS.AUTO_TRANSLATE, this.enabled);
-  }
-
-  clearCache() {
-    this.cache.clear();
-    this.setValue(STORAGE_KEYS.AUTO_CACHE, '{}');
-  }
-
   getCached(trimmed) {
-    return this.cache.get(trimmed) || null;
+    const entry = this.cache.get(trimmed);
+    if (!entry) {
+      return null;
+    }
+    if (this.isExpired(entry.ts)) {
+      this.cache.delete(trimmed);
+      this.saveCache();
+      return null;
+    }
+    return applyGlossary(entry.raw);
   }
 
   isEligibleContext(el, trimmed, doc) {
@@ -131,17 +145,21 @@ export class AutoTranslator {
       return true;
     }
 
-    if (isExcludedElement(el, MODEL_DESC_CONTAINER_SELECTOR)) {
+    if (isExcludedElement(el, AUTO_TRANSLATE_WHITELIST_SELECTOR)) {
       const startsCapital = /^[A-Z]/.test(trimmed);
       const endsPunct = /[.!?…]$/.test(trimmed);
-      return words.length >= 4 && startsCapital && (endsPunct || DESC_HINT_RE.test(trimmed));
+      return (
+        words.length >= 4 &&
+        startsCapital &&
+        (words.length >= 6 || endsPunct || DESC_HINT_RE.test(trimmed))
+      );
     }
 
     return false;
   }
 
   requestTranslation(trimmed, onResolved) {
-    if (!this.enabled || !trimmed) {
+    if (!trimmed) {
       return;
     }
 
@@ -172,16 +190,17 @@ export class AutoTranslator {
       const text = this.queue.shift();
       this.activeCount += 1;
       this.fetchGoogleTranslate(text)
-        .then((translated) => {
+        .then((rawTranslated) => {
           const waiters = this.inFlight.get(text);
           this.inFlight.delete(text);
-          if (translated && translated !== text) {
-            this.cache.set(text, translated);
+          if (rawTranslated && rawTranslated !== text) {
+            this.cache.set(text, { raw: rawTranslated, ts: this.now() });
             this.saveCache();
+            const finalText = applyGlossary(rawTranslated);
             if (waiters) {
               for (const cb of waiters) {
                 try {
-                  cb(translated);
+                  cb(finalText);
                 } catch {
                   // Ignore stale node callback errors
                 }
@@ -221,7 +240,7 @@ export class AutoTranslator {
               const joined = data[0]
                 .map((seg) => (Array.isArray(seg) && typeof seg[0] === 'string' ? seg[0] : ''))
                 .join('');
-              const cleaned = normalizeAutoText(joined);
+              const cleaned = normalizeRawText(joined);
               resolve(cleaned || null);
             } catch {
               resolve(null);
