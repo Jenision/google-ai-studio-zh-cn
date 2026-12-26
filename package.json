@@ -1,6 +1,6 @@
 {
   "name": "google-ai-studio-zh-cn",
-  "version": "1.0.0",
+  "version": "1.0.0-dev",
   "description": "Google AI Studio (aistudio.google.com) 完整简体中文汉化油猴脚本",
   "type": "module",
   "license": "MIT",
@@ -10,11 +10,16 @@
     "userscript",
     "zh-cn",
     "localization",
-    "gemini"
+    "gemini",
+    "esbuild"
   ],
   "scripts": {
+    "dev": "node scripts/build.mjs --watch",
     "build": "node scripts/build.mjs",
     "test": "node tests/run-tests.mjs",
     "check": "npm run build && npm test"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

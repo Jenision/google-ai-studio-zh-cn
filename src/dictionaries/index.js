@@ -1,23 +1,43 @@
 import { MAX_TEXT_LENGTH } from '../config.js';
-import { COMMON_DICT } from './common.js';
-import { NAVIGATION_DICT } from './navigation.js';
-import { WORKSPACE_DICT } from './workspace.js';
-import { RUN_SETTINGS_DICT } from './run-settings.js';
-import { STREAM_MEDIA_BUILD_DICT } from './stream-media-build.js';
-import { DASHBOARD_API_DICT } from './dashboard-api.js';
-import { MODELS_DICT } from './models.js';
-import { TOOLTIPS_DICT } from './tooltips.js';
+import commonDict from './data/common.json' with { type: 'json' };
+import navigationDict from './data/navigation.json' with { type: 'json' };
+import workspaceDict from './data/workspace.json' with { type: 'json' };
+import runSettingsDict from './data/run-settings.json' with { type: 'json' };
+import exploreMediaDict from './data/explore-media.json' with { type: 'json' };
+import buildIdeDict from './data/build-ide.json' with { type: 'json' };
+import userSettingsDict from './data/user-settings.json' with { type: 'json' };
+import dashboardApiDict from './data/dashboard-api.json' with { type: 'json' };
+import docsNavDict from './data/docs-nav.json' with { type: 'json' };
+import modelsDict from './data/models.json' with { type: 'json' };
+import tooltipsDict from './data/tooltips.json' with { type: 'json' };
 import { REGEX_PATTERNS } from './patterns.js';
 
+export const DICTIONARY_FILES = [
+  'common.json',
+  'navigation.json',
+  'workspace.json',
+  'run-settings.json',
+  'explore-media.json',
+  'build-ide.json',
+  'user-settings.json',
+  'dashboard-api.json',
+  'docs-nav.json',
+  'models.json',
+  'tooltips.json',
+];
+
 export const DICTIONARY_MODULES = {
-  common: COMMON_DICT,
-  navigation: NAVIGATION_DICT,
-  workspace: WORKSPACE_DICT,
-  runSettings: RUN_SETTINGS_DICT,
-  streamMediaBuild: STREAM_MEDIA_BUILD_DICT,
-  dashboardApi: DASHBOARD_API_DICT,
-  models: MODELS_DICT,
-  tooltips: TOOLTIPS_DICT,
+  common: commonDict,
+  navigation: navigationDict,
+  workspace: workspaceDict,
+  runSettings: runSettingsDict,
+  exploreMedia: exploreMediaDict,
+  buildIde: buildIdeDict,
+  userSettings: userSettingsDict,
+  dashboardApi: dashboardApiDict,
+  docsNav: docsNavDict,
+  models: modelsDict,
+  tooltips: tooltipsDict,
 };
 
 export const EXACT_DICT = new Map();
@@ -56,6 +76,21 @@ export function shouldAttemptTranslate(trimmed) {
     return false;
   }
   return true;
+}
+
+function lookupExactOrLower(text) {
+  if (!text) {
+    return null;
+  }
+  const normalized = normalizeLookupKey(text);
+  if (EXACT_DICT.has(normalized)) {
+    return EXACT_DICT.get(normalized);
+  }
+  const lower = normalized.toLowerCase();
+  if (LOWER_DICT.has(lower)) {
+    return LOWER_DICT.get(lower);
+  }
+  return null;
 }
 
 function translateTrimmed(trimmed) {
@@ -114,21 +149,6 @@ function translateTrimmed(trimmed) {
     }
   }
 
-  return null;
-}
-
-function lookupExactOrLower(text) {
-  if (!text) {
-    return null;
-  }
-  const normalized = normalizeLookupKey(text);
-  if (EXACT_DICT.has(normalized)) {
-    return EXACT_DICT.get(normalized);
-  }
-  const lower = normalized.toLowerCase();
-  if (LOWER_DICT.has(lower)) {
-    return LOWER_DICT.get(lower);
-  }
   return null;
 }
 

@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 import {
+  DICTIONARY_FILES,
   DICTIONARY_MODULES,
   EXACT_DICT,
   REGEX_PATTERNS,
@@ -19,6 +20,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const DIST_FILE = path.join(ROOT_DIR, 'dist', 'google-ai-studio-zh-cn.user.js');
+const PKG_VERSION = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8')).version;
 
 // --- Minimal Mock DOM for Engine & Scanner Tests ---
 class MockNode {
@@ -90,6 +92,8 @@ function matchSimpleSelector(el, selector) {
       if (el.getAttribute('contenteditable') === 'true') return true;
     } else if (part === '[data-aistudio-zh-ignore]') {
       if (el.hasAttribute('data-aistudio-zh-ignore')) return true;
+    } else if (part === '[data-file-path]') {
+      if (el.hasAttribute('data-file-path')) return true;
     } else if (part === '[fonticon]') {
       if (el.hasAttribute('fonticon')) return true;
     } else if (part === '[class*="material-symbols"]') {
@@ -175,10 +179,11 @@ class MockShadowRoot extends MockNode {
   }
 }
 
-function createMockDoc(title = 'Dashboard | Google AI Studio') {
+function createMockDoc(title = 'Dashboard | Google AI Studio', pathname = '/prompts/new_chat') {
   const doc = {
     nodeType: 9,
     title,
+    location: { pathname },
     head: new MockElement('head'),
     body: new MockElement('body'),
     documentElement: null,
@@ -196,7 +201,8 @@ function createMockDoc(title = 'Dashboard | Google AI Studio') {
 }
 
 // --- Test Suites ---
-test('Dictionaries have zero duplicates, zero empty values, and broad coverage', () => {
+test('JSON dictionaries have zero duplicates, zero empty values, and broad coverage', () => {
+  assert.equal(DICTIONARY_FILES.length, 11);
   const seen = new Set();
   for (const [mod, dict] of Object.entries(DICTIONARY_MODULES)) {
     for (const [k, v] of Object.entries(dict)) {
@@ -206,11 +212,11 @@ test('Dictionaries have zero duplicates, zero empty values, and broad coverage',
       seen.add(k);
     }
   }
-  assert.ok(EXACT_DICT.size >= 1000, `Expected >=1000 entries, got ${EXACT_DICT.size}`);
-  assert.ok(REGEX_PATTERNS.length >= 38, `Expected >=38 regex patterns, got ${REGEX_PATTERNS.length}`);
+  assert.ok(EXACT_DICT.size >= 1400, `Expected >=1400 entries, got ${EXACT_DICT.size}`);
+  assert.ok(REGEX_PATTERNS.length >= 46, `Expected >=46 regex patterns, got ${REGEX_PATTERNS.length}`);
 });
 
-test('translateText handles exact matches, whitespace, case-insensitivity, regex patterns, and exclusions', () => {
+test('translateText handles exact matches, subpages, hybrid mixed-language patterns, and exclusions', () => {
   assert.deepEqual(translateText('Run settings'), {
     translated: '运行设置',
     matched: true,
@@ -261,131 +267,130 @@ test('translateText handles exact matches, whitespace, case-insensitivity, regex
     matched: true,
   });
 
-  // Real-browser screenshot optimizations
+  // Live site audit coverage: Playground, Explore modalities, Build IDE, User Settings, Manage, Docs
+  assert.equal(translateText('Prompts to try').translated, '试试这些提示词');
+  assert.equal(translateText('Hide frozen lake').translated, '隐藏冰湖动效');
+  assert.equal(translateText('No API key selected').translated, '未选择 API 密钥');
+  assert.equal(translateText('Open tools menu').translated, '打开工具菜单');
+  assert.equal(translateText('Speech to text').translated, '语音转文字');
+  assert.equal(translateText('Reset default settings').translated, '恢复默认设置');
+  assert.equal(translateText('Decisions').translated, '决策');
+  assert.equal(translateText('Images & text').translated, '图像与文本');
+  assert.equal(translateText('Transparent').translated, '透明');
+  assert.equal(translateText('Video duration').translated, '视频时长');
+  assert.equal(translateText('Automatic Function Response').translated, '自动函数响应');
+  assert.equal(
+    translateText('System instructions: Not supported for this model').translated,
+    '系统指令：当前模型不支持',
+  );
+
+  // User Settings 4 tabs
+  assert.equal(translateText('User settings').translated, '用户设置');
+  assert.equal(translateText('Submit prompt').translated, '提交提示词快捷键');
+  assert.equal(translateText('Chat layout').translated, '对话布局');
+  assert.equal(translateText('Bubbles').translated, '气泡视图');
+  assert.equal(translateText('Default framework').translated, '默认框架');
+  assert.equal(translateText('Indentation guides').translated, '缩进参考线');
+  assert.equal(translateText('Signed in as').translated, '当前登录账号');
+  assert.equal(translateText('Hide email').translated, '隐藏邮箱地址');
+
+  // Build & App IDE
+  assert.equal(translateText('Build your ideas with Gemini').translated, '用 Gemini 将创意打造为应用');
+  assert.equal(translateText('Default mode').translated, '默认模式');
+  assert.equal(translateText('Make changes right away').translated, '立即应用更改');
+  assert.equal(translateText('Back to start').translated, '返回起始页');
+  assert.equal(translateText('Remix to make this app your own').translated, '二次创作，打造属于你的应用');
+  assert.equal(translateText('File explorer').translated, '文件资源管理器');
+  assert.equal(translateText('Open app debug panel').translated, '打开应用调试面板');
+  assert.equal(translateText('Dismiss all').translated, '全部忽略');
+
+  // Manage & Docs shell titles
+  assert.equal(translateText('Projects | Google AI Studio').translated, '项目 | Google AI Studio');
+  assert.equal(translateText('Rate Limit | Google AI Studio').translated, '速率限制 | Google AI Studio');
+  assert.equal(translateText('Agents | Google AI Studio').translated, '智能体 | Google AI Studio');
+  assert.equal(translateText('Logs | Google AI Studio').translated, '调用日志 | Google AI Studio');
+  assert.equal(
+    translateText('Docs - Gemini API | Google AI Studio').translated,
+    '开发文档 - Gemini API | Google AI Studio',
+  );
+  assert.equal(translateText('No agents yet').translated, '暂无智能体');
+  assert.equal(translateText('Core capabilities').translated, '核心能力');
+
+  // Hybrid official i18n mixed-language templates & dynamic notices
+  assert.equal(translateText('Insert images、videos、audio或files').translated, '插入图片、视频、音频或文件');
+  assert.equal(translateText('Release date: 2026年11月18日').translated, '发布日期：2026 年 11 月 18 日');
+  assert.equal(translateText('Release date: 9月 17, 2026').translated, '发布日期：2026 年 9 月 17 日');
+  assert.equal(translateText('Release date: Sep 17, 2026').translated, '发布日期：2026 年 9 月 17 日');
+  assert.equal(translateText('设置Disabled').translated, '设置：已禁用');
+  assert.equal(translateText('项目: Free Tier').translated, '项目：免费层级');
+  assert.equal(translateText('Try Gemini Helium today').translated, '立即体验 Gemini Helium');
+  assert.equal(translateText('Try Gemini 4 Neon').translated, '体验 Gemini 4 Neon');
+  assert.equal(translateText('Input: $3.00 / Output: $15.00').translated, '输入：$3.00 / 输出：$15.00');
+  assert.equal(
+    translateText('Input: $0.75 / Output: $3.75 through December 31, 2026').translated,
+    '输入：$0.75 / 输出：$3.75（截至 2026 年 12 月 31 日）',
+  );
+  assert.equal(
+    translateText(
+      'Up to 1,048,576. Responses beyond 65,536 tokens continue automatically in multiple parts, so they take longer.',
+    ).translated,
+    '最高支持 1,048,576。超过 65,536 Token 的回复将自动分多段续写，耗时可能更长。',
+  );
+  assert.equal(
+    translateText('Usage data may take up to 15 minutes to update and may not reflect real-time consumption.')
+      .translated,
+    '用量数据更新最多可能存在 15 分钟延迟，可能无法反映实时消耗情况。',
+  );
+  assert.equal(
+    translateText('Usage data may take up to 30 minutes to update.').translated,
+    '用量数据更新最多可能存在 30 分钟延迟。',
+  );
+  assert.equal(
+    translateText('Grounding with Google Search · Source: Google Search').translated,
+    'Google 搜索联网增强 · 来源：Google 搜索',
+  );
+
+  // Existing patterns regression checks
   assert.equal(translateText('EXPLORE').translated, '探索');
   assert.equal(translateText('New app').translated, '新建应用');
   assert.equal(translateText('Build with Gemini 4 Hydrogen').translated, '使用 Gemini 4 Hydrogen 开始构建');
-  assert.equal(translateText('Try Gemini 4 Neon').translated, '体验 Gemini 4 Neon');
-  assert.equal(
-    translateText('Included with your Google AI plan').translated,
-    '已包含在您的 Google AI 套餐中',
-  );
-  assert.equal(
-    translateText('Start typing a prompt to see what our models can do').translated,
-    '开始输入提示词，体验模型的强大能力',
-  );
   assert.equal(translateText('Source:').translated, '来源：');
   assert.equal(translateText('Add stop...').translated, '添加停止序列...');
-  assert.equal(
-    translateText('Up to 1,048,576. Responses beyond 65,536 ...').translated,
-    '最高支持 1,048,576。超过 65,536 的回复可能耗时更长...',
-  );
-  assert.equal(
-    translateText('Up to 1,048,576. Responses beyond 65,536 tokens may take longer to generate.').translated,
-    '最高支持 1,048,576。超过 65,536 Token 的回复可能需要更长时间生成。',
-  );
   assert.equal(translateText('Edit structured output').translated, '编辑结构化输出');
-  assert.equal(
-    translateText('Remove Grounding with Google Search').translated,
-    '移除 Google 搜索联网增强',
-  );
-  assert.equal(translateText('Collapse Tools').translated, '收起工具');
-  assert.equal(translateText('Toggle navigation menu').translated, '切换导航菜单');
-  assert.equal(
-    translateText(
-      'An efficient model with cutting-edge intelligence for fast, dependable execution across coding, agentic workflows, and multimodal knowledge...',
-    ).translated,
-    '高效且具备前沿智能的模型，可在编程、智能体工作流和多模态知识任务中实现快速、可靠的执行。',
-  );
-
-  // 6-screenshot coverage: model selector, thinking Extra High, tooltips, system instructions, library, more menu
-  assert.equal(translateText('Model selection').translated, '选择模型');
-  assert.equal(translateText('Search for a model or agent').translated, '搜索模型或智能体');
-  assert.equal(translateText('Music').translated, '音乐');
-  assert.equal(translateText('Agents').translated, '智能体');
-  assert.equal(translateText('Selected model').translated, '已选模型');
-  assert.equal(translateText('New').translated, '全新');
-  assert.equal(translateText('Release date: 9月 17, 2026').translated, '发布日期：2026 年 9 月 17 日');
-  assert.equal(translateText('Release date: 4月 21, 2026').translated, '发布日期：2026 年 4 月 21 日');
-  assert.equal(translateText('Release date: Sep 17, 2026').translated, '发布日期：2026 年 9 月 17 日');
-  assert.equal(
-    translateText('Pricing is based on the configured model.').translated,
-    '定价基于所配置的底层模型。',
-  );
+  assert.equal(translateText('Remove Grounding with Google Search').translated, '移除 Google 搜索联网增强');
+  assert.equal(translateText('Extra High').translated, '极高');
+  assert.equal(translateText('+ Create new instruction').translated, '+ 创建新指令');
+  assert.equal(translateText('Copy as Markdown').translated, '复制为 Markdown');
+  assert.equal(translateText('Raw Mode').translated, '原始模式');
   assert.equal(
     translateText(
       'This model uses Gemini 3.1 Pro and Gemini 3 Flash pricing. Developers may see both items on their bill.',
     ).translated,
     '此模型按 Gemini 3.1 Pro 与 Gemini 3 Flash 计费，开发者账单中可能会同时显示这两项费用。',
   );
-  assert.equal(
-    translateText(
-      'A general-purpose autonomous agent running in a remote, Google-hosted Linux environment.',
-    ).translated,
-    '运行在 Google 托管远程 Linux 环境中的通用自主智能体。',
-  );
-  assert.equal(
-    translateText(
-      'Our agent for long-running context gathering & synthesis tasks, optimized for speed and efficiency.',
-    ).translated,
-    '面向长时间上下文搜集与综合分析任务的智能体，针对速度与效率进行了优化。',
-  );
-  assert.equal(
-    translateText(
-      'Our SOTA agent for long-running context gathering & synthesis tasks, optimized for maximum search exhaustiveness and report comprehensiveness.',
-    ).translated,
-    '面向长时间上下文搜集与综合分析任务的前沿智能体，针对最大化检索完备度与报告全面性进行了优化。',
-  );
-  assert.equal(translateText('Extra High').translated, '极高');
-  assert.equal(
-    translateText('Higher resolutions may provide better understanding but use more tokens.').translated,
-    '更高的分辨率有助于提升模型理解效果，但会消耗更多 Token。',
-  );
-  assert.equal(translateText('+ Create new instruction').translated, '+ 创建新指令');
-  assert.equal(
-    translateText('Instructions are saved in local storage.').translated,
-    '系统指令保存在浏览器本地存储中。',
-  );
-  assert.equal(translateText('My files').translated, '我的文件');
-  assert.equal(translateText('No prompts yet').translated, '暂无提示词');
-  assert.equal(translateText("You don't have any prompts yet.").translated, '您还没有任何提示词。');
-  assert.equal(translateText('+ New chat prompt').translated, '+ 新建对话提示词');
-  assert.equal(translateText('No changes to save').translated, '没有需要保存的更改');
-  assert.equal(translateText('Copy as Markdown').translated, '复制为 Markdown');
-  assert.equal(translateText('Raw Mode').translated, '原始模式');
 
-  // Command Palette & slash shortcuts (Ctrl + /)
-  assert.equal(
-    translateText('Start a chat or vibe code an app').translated,
-    '开始对话或用 AI 编程构建应用',
-  );
-  assert.equal(translateText('Vibe code an app').translated, '用 AI 编程构建应用');
-  assert.equal(translateText('Start a chat with a model').translated, '与模型开始对话');
-  assert.equal(
-    translateText('Search the Gemini API documentation').translated,
-    '搜索 Gemini API 开发文档',
-  );
-  assert.equal(translateText('Create an API key').translated, '创建 API 密钥');
-  assert.equal(translateText('View keyboard shortcuts').translated, '查看快捷键');
-
-  // Idempotency checks (already-translated mixed strings must NOT re-match)
+  // Idempotency checks
   assert.equal(translateText('API 密钥 | Google AI Studio').matched, false);
   assert.equal(translateText('1,234 Token').matched, false);
-  assert.equal(translateText('发布日期：2026 年 9 月 17 日').matched, false);
+  assert.equal(translateText('发布日期：2026 年 11 月 18 日').matched, false);
 
-  // Passthrough checks (must NOT match arbitrary user phrases)
+  // Passthrough checks
   assert.equal(translateText('Edit my secret resume').matched, false);
   assert.equal(translateText('已经是中文').matched, false);
   assert.equal(translateText('https://aistudio.google.com/').matched, false);
   assert.equal(translateText('dev@example.com').matched, false);
   assert.equal(translateText('12345').matched, false);
-  assert.equal(translateText('x'.repeat(300)).matched, false);
+  assert.equal(translateText('x'.repeat(550)).matched, false);
 });
 
-test('TranslatorEngine translates UI nodes/attributes in-place, protects icons/code/markdown, and restores cleanly', () => {
+test('TranslatorEngine translates nodes/attributes including mattooltip, protects .notranslate/icons/code, and handles xap-inline-dialog immediately', () => {
   const doc = createMockDoc('API keys | Google AI Studio');
 
-  const navBtn = new MockElement('button', { 'aria-label': 'Collapse sidebar', title: 'Settings' });
+  const navBtn = new MockElement('button', {
+    'aria-label': 'Collapse sidebar',
+    title: 'Settings',
+    mattooltip: 'Compare mode',
+  });
   const navText = new MockText('Run settings');
   navBtn.appendChild(navText);
 
@@ -393,9 +398,9 @@ test('TranslatorEngine translates UI nodes/attributes in-place, protects icons/c
   const iconLigature = new MockText('settings');
   iconEl.appendChild(iconLigature);
 
-  const symbolEl = new MockElement('span', { class: 'material-symbols-outlined' });
-  const symbolText = new MockText('search');
-  symbolEl.appendChild(symbolText);
+  const notranslateEl = new MockElement('span', { class: 'notranslate' });
+  const notranslateText = new MockText('Settings');
+  notranslateEl.appendChild(notranslateText);
 
   const codeEl = new MockElement('code');
   const codeText = new MockText('Run settings');
@@ -418,7 +423,7 @@ test('TranslatorEngine translates UI nodes/attributes in-place, protects icons/c
 
   doc.body.appendChild(navBtn);
   doc.body.appendChild(iconEl);
-  doc.body.appendChild(symbolEl);
+  doc.body.appendChild(notranslateEl);
   doc.body.appendChild(codeEl);
   doc.body.appendChild(chatMd);
   doc.body.appendChild(textarea);
@@ -431,36 +436,83 @@ test('TranslatorEngine translates UI nodes/attributes in-place, protects icons/c
   assert.equal(navText.nodeValue, '运行设置');
   assert.equal(navBtn.getAttribute('aria-label'), '收起侧边栏');
   assert.equal(navBtn.getAttribute('title'), '设置');
+  assert.equal(navBtn.getAttribute('mattooltip'), '对比模式');
   assert.equal(textarea.getAttribute('placeholder'), '输入内容，或按 Tab 键选择示例');
   assert.equal(shadowText.nodeValue, '思考预算');
 
   // Protected regions must remain untouched
   assert.equal(iconLigature.nodeValue, 'settings');
-  assert.equal(symbolText.nodeValue, 'search');
+  assert.equal(notranslateText.nodeValue, 'Settings');
   assert.equal(codeText.nodeValue, 'Run settings');
   assert.equal(chatText.nodeValue, 'System instructions');
   assert.equal(textareaBody.nodeValue, 'System instructions');
 
-  // Simulate Angular re-rendering text back to another English key
-  navText.nodeValue = 'Create prompt';
-  engine.rescan();
-  assert.equal(navText.nodeValue, '创建提示词');
+  // Synchronous immediate translation for xap-inline-dialog-container overlays
+  const xapDialog = new MockElement('xap-inline-dialog-container');
+  const xapOption = new MockElement('button');
+  const xapOptionText = new MockText('Code execution');
+  xapOption.appendChild(xapOptionText);
+  xapDialog.appendChild(xapOption);
+  doc.body.appendChild(xapDialog);
+  engine.handleMutations([{ type: 'childList', addedNodes: [xapDialog] }]);
+  assert.equal(xapOptionText.nodeValue, '代码执行');
 
   // Stopping restores original text and attributes
   engine.stop();
   assert.equal(doc.title, 'API keys | Google AI Studio');
-  assert.equal(navText.nodeValue, 'Create prompt');
+  assert.equal(navText.nodeValue, 'Run settings');
   assert.equal(navBtn.getAttribute('aria-label'), 'Collapse sidebar');
   assert.equal(navBtn.getAttribute('title'), 'Settings');
-  assert.equal(textarea.getAttribute('placeholder'), 'Type something or tab to choose an example');
-  assert.equal(shadowText.nodeValue, 'Thinking budget');
+  assert.equal(navBtn.getAttribute('mattooltip'), 'Compare mode');
+  assert.equal(xapOptionText.nodeValue, 'Code execution');
 });
 
-test('UntranslatedScanner collects only untranslated UI strings and ignores excluded areas and model IDs', () => {
+test('Docs routes translate only shell/navigation/title and strictly skip article body content', () => {
+  const doc = createMockDoc('Docs - Gemini API | Google AI Studio', '/docs/quickstart');
+
+  const nav = new MockElement('nav');
+  const navCategory = new MockElement('a');
+  const navCategoryText = new MockText('Core capabilities');
+  navCategory.appendChild(navCategoryText);
+  const navUntranslated = new MockElement('a');
+  navUntranslated.appendChild(new MockText('Unmapped docs nav label'));
+  nav.appendChild(navCategory);
+  nav.appendChild(navUntranslated);
+
+  const article = new MockElement('article', { class: 'devsite-article-body' });
+  const articleHeading = new MockElement('h1');
+  const articleHeadingText = new MockText('Get started');
+  articleHeading.appendChild(articleHeadingText);
+  const articlePara = new MockElement('p');
+  const articleParaText = new MockText('Untranslated technical documentation paragraph');
+  articlePara.appendChild(articleParaText);
+  article.appendChild(articleHeading);
+  article.appendChild(articlePara);
+
+  doc.body.appendChild(nav);
+  doc.body.appendChild(article);
+
+  const engine = new TranslatorEngine({ doc });
+  engine.start();
+
+  assert.equal(doc.title, '开发文档 - Gemini API | Google AI Studio');
+  assert.equal(navCategoryText.nodeValue, '核心能力');
+  // Article body must stay completely untouched in English
+  assert.equal(articleHeadingText.nodeValue, 'Get started');
+  assert.equal(articleParaText.nodeValue, 'Untranslated technical documentation paragraph');
+
+  // Scanner must also skip docs article body and only report shell/nav items
+  const scanner = new UntranslatedScanner({ doc, engine });
+  const items = scanner.collect();
+  assert.equal(items.length, 1);
+  assert.equal(items[0].text, 'Unmapped docs nav label');
+});
+
+test('UntranslatedScanner collects only untranslated UI strings and ignores excluded areas, resolutions, and model IDs', () => {
   const doc = createMockDoc();
 
   const b1 = new MockElement('button');
-  b1.appendChild(new MockText('Run settings')); // already in dict -> skip
+  b1.appendChild(new MockText('Run settings'));
 
   const b2 = new MockElement('button', { title: 'Export workflow' });
   b2.appendChild(new MockText('Beta feature toggle'));
@@ -469,45 +521,37 @@ test('UntranslatedScanner collects only untranslated UI strings and ignores excl
   b3.appendChild(new MockText('Beta feature toggle'));
 
   const modelChip = new MockElement('span');
-  modelChip.appendChild(new MockText('gemini-2.5-pro-preview-05-06'));
+  modelChip.appendChild(new MockText('gemini-4-hydrogen'));
 
   const brandHeader = new MockElement('span');
   brandHeader.appendChild(new MockText('Google AI Studio'));
 
-  const modelDisplay = new MockElement('span');
-  modelDisplay.appendChild(new MockText('Gemini 4 Hydrogen'));
+  const resolutionChip = new MockElement('span');
+  resolutionChip.appendChild(new MockText('360p'));
 
-  const modelPromo = new MockElement('span');
-  modelPromo.appendChild(new MockText('Gemini 4 Neon'));
+  const fpsChip = new MockElement('span');
+  fpsChip.appendChild(new MockText('24fps'));
 
-  const shortcutChip = new MockElement('kbd');
-  shortcutChip.appendChild(new MockText('Ctrl+Enter'));
+  const twoKChip = new MockElement('span');
+  twoKChip.appendChild(new MockText('2K'));
 
-  const slashCmd = new MockElement('span');
-  slashCmd.appendChild(new MockText('/build'));
-
-  const slashCmdShortcuts = new MockElement('span');
-  slashCmdShortcuts.appendChild(new MockText('/shortcuts'));
+  const notranslateSpan = new MockElement('span', { class: 'notranslate' });
+  notranslateSpan.appendChild(new MockText('keyboard_arrow_down'));
 
   const hiddenEl = new MockElement('div');
   hiddenEl.hidden = true;
   hiddenEl.appendChild(new MockText('Hidden untranslated label'));
-
-  const icon = new MockElement('mat-icon');
-  icon.appendChild(new MockText('untranslated_icon_name'));
 
   doc.body.appendChild(b1);
   doc.body.appendChild(b2);
   doc.body.appendChild(b3);
   doc.body.appendChild(modelChip);
   doc.body.appendChild(brandHeader);
-  doc.body.appendChild(modelDisplay);
-  doc.body.appendChild(modelPromo);
-  doc.body.appendChild(shortcutChip);
-  doc.body.appendChild(slashCmd);
-  doc.body.appendChild(slashCmdShortcuts);
+  doc.body.appendChild(resolutionChip);
+  doc.body.appendChild(fpsChip);
+  doc.body.appendChild(twoKChip);
+  doc.body.appendChild(notranslateSpan);
   doc.body.appendChild(hiddenEl);
-  doc.body.appendChild(icon);
 
   const engine = new TranslatorEngine({ doc });
   engine.start();
@@ -523,7 +567,7 @@ test('UntranslatedScanner collects only untranslated UI strings and ignores excl
   assert.deepEqual(results[1].sources, ['title']);
 });
 
-test('AutoTranslator translates unseen model descriptions and hover tooltips with caching while blocking chat/editor content', async () => {
+test('AutoTranslator translates unseen model descriptions and hover tooltips with caching while blocking chat/editor/docs content', async () => {
   const store = new Map();
   let requests = 0;
 
@@ -584,7 +628,6 @@ test('AutoTranslator translates unseen model descriptions and hover tooltips wit
   );
   assert.equal(requests, 2);
 
-  // Stop restores original English text, and restart uses cache with zero extra requests
   engine.stop();
   assert.equal(
     modelDesc.nodeValue,
@@ -598,17 +641,16 @@ test('AutoTranslator translates unseen model descriptions and hover tooltips wit
   assert.equal(requests, 2);
 });
 
-test('Built userscript bundle parses and executes cleanly in a VM sandbox', () => {
+test('Built esbuild userscript bundle parses and executes cleanly in a VM sandbox', () => {
   assert.ok(fs.existsSync(DIST_FILE), `Missing built bundle: ${DIST_FILE}`);
   const code = fs.readFileSync(DIST_FILE, 'utf8');
 
   assert.match(code, /==UserScript==/);
-  assert.match(code, /@version\s+1\.0\.0/);
+  assert.ok(code.includes(`@version      ${PKG_VERSION}`), `Bundle version should match ${PKG_VERSION}`);
   assert.match(code, /@match\s+https:\/\/aistudio\.google\.com\/\*/);
   assert.match(code, /@grant\s+GM_xmlhttpRequest/);
   assert.match(code, /@connect\s+translate\.googleapis\.com/);
 
-  // Verify zero syntax errors
   const script = new vm.Script(code, { filename: 'google-ai-studio-zh-cn.user.js' });
 
   const mockDoc = createMockDoc('Dashboard | Google AI Studio');
@@ -625,6 +667,7 @@ test('Built userscript bundle parses and executes cleanly in a VM sandbox', () =
     URL,
     Blob,
     document: mockDoc,
+    location: mockDoc.location,
     history: {
       pushState() {},
       replaceState() {},

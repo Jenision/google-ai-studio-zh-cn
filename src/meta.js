@@ -1,8 +1,8 @@
 export const USER_SCRIPT_META = `// ==UserScript==
 // @name         Google AI Studio 完整汉化
 // @namespace    https://github.com/Jenision/google-ai-studio-zh-cn
-// @version      1.0.0
-// @description  Google AI Studio (aistudio.google.com) 界面完整简体中文汉化，覆盖侧边栏、对话工作区、运行设置、模型选择与简介、悬浮说明、实时流、媒体生成、Build 应用构建、API 密钥与用量仪表盘，内置菜单开关、未汉化词条扫描与智能补译。
+// @version      1.0.0-dev
+// @description  Google AI Studio (aistudio.google.com) 界面完整简体中文汉化，覆盖侧边栏、Playground 对话与多模态（图像/视频/实时语音/决策）、用户设置、模型选择与简介、悬浮说明、Build 应用构建与 IDE、开发者后台（API 密钥/用量/速率/智能体/日志）及文档导航外壳，内置菜单开关、未汉化词条扫描与按需缓存补译。
 // @author       AI Studio ZH-CN
 // @license      MIT
 // @match        https://aistudio.google.com/*

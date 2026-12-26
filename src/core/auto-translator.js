@@ -6,6 +6,7 @@ import {
   STORAGE_KEYS,
   TOOLTIP_SELECTOR,
   isExcludedElement,
+  isSkippedDocsBodyElement,
 } from '../config.js';
 
 const CJK_RE = /[\u4e00-\u9fff]/;
@@ -103,7 +104,7 @@ export class AutoTranslator {
     return this.cache.get(trimmed) || null;
   }
 
-  isEligibleContext(el, trimmed) {
+  isEligibleContext(el, trimmed, doc) {
     if (!el || !trimmed || trimmed.length < 12 || trimmed.length > MAX_TEXT_LENGTH) {
       return false;
     }
@@ -115,7 +116,8 @@ export class AutoTranslator {
     }
     if (
       isExcludedElement(el, EXCLUDE_TEXT_SELECTOR) ||
-      isExcludedElement(el, AUTO_TRANSLATE_BLOCK_SELECTOR)
+      isExcludedElement(el, AUTO_TRANSLATE_BLOCK_SELECTOR) ||
+      isSkippedDocsBodyElement(el, doc)
     ) {
       return false;
     }

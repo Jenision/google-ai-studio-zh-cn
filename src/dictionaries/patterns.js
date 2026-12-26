@@ -59,6 +59,14 @@ function formatMonthYear(monthStr, yearStr) {
   return `${yearStr} 年 ${m} 月`;
 }
 
+function formatMonthDayYear(monthStr, dayStr, yearStr) {
+  const m = MONTH_MAP[monthStr.toLowerCase()];
+  if (!m) {
+    return `${monthStr} ${dayStr}, ${yearStr}`;
+  }
+  return `${yearStr} 年 ${m} 月 ${dayStr} 日`;
+}
+
 export const REGEX_PATTERNS = [
   // Token counters: "1,234 / 1,048,576 tokens" or "1,234 tokens"
   {
@@ -233,17 +241,67 @@ export const REGEX_PATTERNS = [
     replace: (_, model) => `使用 ${model} 开始构建`,
   },
   {
+    name: 'try_model_today',
+    regex: /^Try\s+((?:Gemini|Gemma|Imagen|Veo|Lyria|LearnLM)\b.+?)\s+today$/i,
+    replace: (_, model) => `立即体验 ${model}`,
+  },
+  {
     name: 'try_model',
     regex: /^Try\s+((?:Gemini|Gemma|Imagen|Veo|Lyria|LearnLM)\b.+)$/i,
     replace: (_, model) => `体验 ${model}`,
   },
 
-  // Output length & token limit notices (full or truncated)
+  // Hybrid official i18n mixed-language templates
+  {
+    name: 'mixed_insert_media',
+    regex: /^Insert images[、,]\s*videos[、,]\s*audio(?:或|\s*,?\s*or\s*)files$/i,
+    replace: () => '插入图片、视频、音频或文件',
+  },
+  {
+    name: 'mixed_logs_setting_state',
+    regex: /^设置\s*(Disabled|Enabled)$/i,
+    replace: (_, state) => (state.toLowerCase() === 'enabled' ? '设置：已启用' : '设置：已禁用'),
+  },
+  {
+    name: 'mixed_project_colon_term',
+    regex: /^项目[:：]\s*(.+)$/i,
+    replace: (_, rest, helpers) => {
+      if (!helpers.isKnownTerm(rest)) {
+        return null;
+      }
+      return `项目：${helpers.translateFragment(rest)}`;
+    },
+  },
+  {
+    name: 'tool_dot_source',
+    regex: /^(.+?)\s*·\s*Source:\s*(.+)$/i,
+    replace: (_, left, right, helpers) => {
+      if (!helpers.isKnownTerm(left)) {
+        return null;
+      }
+      return `${helpers.translateFragment(left)} · 来源：${helpers.translateFragment(right)}`;
+    },
+  },
+  {
+    name: 'system_instructions_colon',
+    regex: /^System instructions:\s*(.+)$/i,
+    replace: (_, rest, helpers) => {
+      if (!helpers.isKnownTerm(rest)) {
+        return null;
+      }
+      return `系统指令：${helpers.translateFragment(rest)}`;
+    },
+  },
+
+  // Output length & token limit notices (full, multi-part, or truncated)
   {
     name: 'up_to_responses_beyond',
     regex: /^Up to\s+([\d,]+)\.\s*Responses beyond\s+([\d,]+)(?:\s*tokens?)?(.*)$/i,
     replace: (_, max, threshold, tail = '') => {
       const cleanTail = tail.trim();
+      if (/multiple parts/i.test(cleanTail)) {
+        return `最高支持 ${max}。超过 ${threshold} Token 的回复将自动分多段续写，耗时可能更长。`;
+      }
       if (/longer|slow|delay/i.test(cleanTail)) {
         return `最高支持 ${max}。超过 ${threshold} Token 的回复可能需要更长时间生成。`;
       }
@@ -262,6 +320,13 @@ export const REGEX_PATTERNS = [
     name: 'up_to_number',
     regex: /^Up to\s+([\d,]+)\.?$/i,
     replace: (_, max) => `最高支持 ${max}`,
+  },
+
+  // Usage disclaimer with configurable minutes
+  {
+    name: 'usage_data_delay',
+    regex: /^Usage data may take up to\s+(\d+)\s+minutes?\s+to update\b.*$/i,
+    replace: (_, mins) => `用量数据更新最多可能存在 ${mins} 分钟延迟。`,
   },
 
   // Source prefix: "Source: Google Search"
@@ -311,6 +376,19 @@ export const REGEX_PATTERNS = [
       '高效且具备前沿智能的模型，可在编程、智能体工作流和多模态知识任务中实现快速、可靠的执行。',
   },
 
+  // Model pricing lines: "Input: $3.00 / Output: $15.00" or "... through December 31, 2026"
+  {
+    name: 'input_output_pricing_line',
+    regex:
+      /^Input:\s*\$([\d.]+)\s*\/\s*Output:\s*\$([\d.]+)(?:\s+through\s+([A-Za-z]+)\s+(\d{1,2}),?\s*(\d{4}))?$/i,
+    replace: (_, inPrice, outPrice, mon, day, year) => {
+      if (mon && day && year) {
+        return `输入：$${inPrice} / 输出：$${outPrice}（截至 ${formatMonthDayYear(mon, day, year)}）`;
+      }
+      return `输入：$${inPrice} / 输出：$${outPrice}`;
+    },
+  },
+
   // Pricing per 1M tokens
   {
     name: 'per_million_tokens',
@@ -333,7 +411,12 @@ export const REGEX_PATTERNS = [
     },
   },
 
-  // Release dates (supports browser-localized Chinese month like "9月 17, 2026" and English month)
+  // Release dates (supports Chinese YYYY年M月D日, M月 D, YYYY, and English month)
+  {
+    name: 'release_date_zh_ymd',
+    regex: /^Release date:\s*(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日$/i,
+    replace: (_, year, month, day) => `发布日期：${year} 年 ${month} 月 ${day} 日`,
+  },
   {
     name: 'release_date_zh_month',
     regex: /^Release date:\s*(\d{1,2})月\s*(\d{1,2}),?\s*(\d{4})$/i,
@@ -342,10 +425,7 @@ export const REGEX_PATTERNS = [
   {
     name: 'release_date_en_month',
     regex: /^Release date:\s*([A-Za-z]+)\s+(\d{1,2}),?\s*(\d{4})$/i,
-    replace: (_, mon, day, year) => {
-      const m = MONTH_MAP[mon.toLowerCase()];
-      return m ? `发布日期：${year} 年 ${m} 月 ${day} 日` : `发布日期：${mon} ${day}, ${year}`;
-    },
+    replace: (_, mon, day, year) => `发布日期：${formatMonthDayYear(mon, day, year)}`,
   },
   {
     name: 'release_date_generic',

@@ -9,6 +9,7 @@ import {
   SCANNER_HOST_ID,
   TRANSLATABLE_ATTRS,
   isExcludedElement,
+  isSkippedDocsBodyElement,
 } from '../config.js';
 import { translateText } from '../dictionaries/index.js';
 
@@ -58,7 +59,10 @@ export class TranslatorEngine {
     if (!parent || parent.nodeType !== NODE_TYPE_ELEMENT) {
       return false;
     }
-    if (isExcludedElement(parent, EXCLUDE_TEXT_SELECTOR)) {
+    if (
+      isExcludedElement(parent, EXCLUDE_TEXT_SELECTOR) ||
+      isSkippedDocsBodyElement(parent, this.doc)
+    ) {
       return false;
     }
 
@@ -89,7 +93,7 @@ export class TranslatorEngine {
       const trailing = wsMatch ? wsMatch[3] : '';
       const trimmed = core.replace(/\s+/g, ' ').trim();
 
-      if (this.autoTranslator.isEligibleContext(parent, trimmed)) {
+      if (this.autoTranslator.isEligibleContext(parent, trimmed, this.doc)) {
         const cached = this.autoTranslator.getCached(trimmed);
         if (cached) {
           const translated = `${leading}${cached}${trailing}`;
@@ -124,7 +128,11 @@ export class TranslatorEngine {
     if (!el || el.nodeType !== NODE_TYPE_ELEMENT) {
       return false;
     }
-    if (el.id === SCANNER_HOST_ID || isExcludedElement(el, EXCLUDE_ATTR_SELECTOR)) {
+    if (
+      el.id === SCANNER_HOST_ID ||
+      isExcludedElement(el, EXCLUDE_ATTR_SELECTOR) ||
+      isSkippedDocsBodyElement(el, this.doc)
+    ) {
       return false;
     }
 
@@ -202,7 +210,9 @@ export class TranslatorEngine {
       }
       this.translateAttributes(root);
 
-      const skipChildrenText = isExcludedElement(root, EXCLUDE_TEXT_SELECTOR);
+      const skipChildrenText =
+        isExcludedElement(root, EXCLUDE_TEXT_SELECTOR) ||
+        isSkippedDocsBodyElement(root, this.doc);
       const children = root.childNodes || [];
       for (let i = 0; i < children.length; i += 1) {
         const child = children[i];
