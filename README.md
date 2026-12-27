@@ -65,6 +65,7 @@ Safari（macOS / iOS） | [Tampermonkey][Tampermonkey], [Stay][Stay]
    2. 务必开启“扩展程序”管理中脚本管理器扩展的 **“允许运行用户脚本”**
    3. 具体可参考 [Tampermonkey 官方指引](https://www.tampermonkey.net/faq.php#Q209)
 3. 选择安装源：
+   - [jsDelivr 源【预览版 `dev`】][jsdelivr-dev-js]
    - [GitHub 源【预览版 `dev`】][github-dev-js]
    - [jsDelivr 源【正式版】][jsdelivr-main-js]
    - [GitHub 源【正式版】][github-main-js]
@@ -235,6 +236,7 @@ google-ai-studio-zh-cn/
 [Violentmonkey]: https://violentmonkey.github.io/ "暴力猴"
 [ScriptCat]: https://docs.scriptcat.org/ "脚本猫"
 [Stay]: https://apps.apple.com/cn/app/stay-for-safari-%E6%B5%8F%E8%A7%88%E5%99%A8%E4%BC%B4%E4%BE%A3/id1591620171 "Stay"
+[jsdelivr-dev-js]: https://cdn.jsdelivr.net/gh/Jenision/google-ai-studio-zh-cn@dev/dist/google-ai-studio-zh-cn.user.js "jsDelivr 源（预览版）"
 [github-dev-js]: https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/dev/dist/google-ai-studio-zh-cn.user.js "GitHub 源（预览版）"
 [jsdelivr-main-js]: https://cdn.jsdelivr.net/gh/Jenision/google-ai-studio-zh-cn@main/dist/google-ai-studio-zh-cn.user.js "jsDelivr 源（正式版）"
 [github-main-js]: https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/main/dist/google-ai-studio-zh-cn.user.js "GitHub 源（正式版）"
