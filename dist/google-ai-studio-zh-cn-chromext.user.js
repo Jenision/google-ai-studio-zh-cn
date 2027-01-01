@@ -13,10 +13,9 @@
 // @grant        GM_getResourceText
 // @grant        GM_xmlhttpRequest
 // @connect      raw.githubusercontent.com
-// @connect      cdn.jsdelivr.net
 // @connect      translate.googleapis.com
 // @run-at       document-idle
-// @require      https://cdn.jsdelivr.net/gh/Jenision/google-ai-studio-zh-cn@dev/dist/google-ai-studio-zh-cn.user.js
+// @require      https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/dev/dist/google-ai-studio-zh-cn.user.js
 // ==/UserScript==
 
 // ChromeXt lightweight loader

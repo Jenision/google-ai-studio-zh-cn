@@ -13,7 +13,6 @@
 // @grant        GM_getResourceText
 // @grant        GM_xmlhttpRequest
 // @connect      raw.githubusercontent.com
-// @connect      cdn.jsdelivr.net
 // @connect      translate.googleapis.com
 // @run-at       document-idle
 // ==/UserScript==
@@ -31,8 +30,7 @@
   var DICT_BRANCH = true ? "dev" : "dev";
   function getDictRemoteBases(branch = DICT_BRANCH) {
     return [
-      `https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/${branch}/dist`,
-      `https://cdn.jsdelivr.net/gh/Jenision/google-ai-studio-zh-cn@${branch}/dist`
+      `https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/${branch}/dist`
     ];
   }
   var NODE_TYPE_ELEMENT = 1;
@@ -1098,6 +1096,7 @@
           this.requester({
             method: "GET",
             url,
+            anonymous: true,
             timeout: 8e3,
             onload: (res) => {
               try {
@@ -1353,6 +1352,7 @@
           this.requester({
             method: "GET",
             url,
+            anonymous: true,
             timeout: 8e3,
             onload: (res) => {
               try {

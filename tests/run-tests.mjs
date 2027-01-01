@@ -321,7 +321,7 @@ test('translateText handles short UI terms, dynamic templates, hybrid patterns, 
   assert.equal(translateText('12345').matched, false);
 });
 
-test('DictionaryLoader loads @resource baseline, respects newer cache, throttles weekly checks, and falls back to jsDelivr', async () => {
+test('DictionaryLoader loads @resource baseline, respects newer cache, throttles weekly checks, and hot-updates from GitHub Raw', async () => {
   const store = new Map();
   let currentNow = 1_700_000_000_000;
   const requestedUrls = [];
@@ -347,13 +347,8 @@ test('DictionaryLoader loads @resource baseline, respects newer cache, throttles
     getResourceText: () => JSON.stringify(resourcePayload),
     now: () => currentNow,
     branch: 'dev',
-    requester: ({ url, onload, onerror }) => {
+    requester: ({ url, onload }) => {
       requestedUrls.push(url);
-      // Simulate GitHub Raw failing, jsDelivr succeeding
-      if (url.includes('raw.githubusercontent.com')) {
-        setTimeout(() => onerror(), 0);
-        return;
-      }
       if (url.endsWith('/dict-manifest.json')) {
         setTimeout(
           () =>
@@ -388,7 +383,7 @@ test('DictionaryLoader loads @resource baseline, respects newer cache, throttles
   assert.equal(translateText('Run settings').translated, '运行设置');
   assert.equal(translateText('New remote term').matched, false);
 
-  // 2. First remote check succeeds via jsDelivr fallback and hot-updates dictionary
+  // 2. First remote check succeeds via GitHub Raw and hot-updates dictionary
   let updatedCount = 0;
   const check1 = await loader.checkRemoteUpdate(() => {
     updatedCount += 1;
@@ -397,7 +392,7 @@ test('DictionaryLoader loads @resource baseline, respects newer cache, throttles
   assert.equal(updatedCount, 1);
   assert.equal(translateText('New remote term').translated, '远程新增词条');
   assert.ok(requestedUrls.some((u) => u.includes('raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/dev/dist/dict-manifest.json')));
-  assert.ok(requestedUrls.some((u) => u.includes('cdn.jsdelivr.net/gh/Jenision/google-ai-studio-zh-cn@dev/dist/dictionaries.json')));
+  assert.ok(requestedUrls.some((u) => u.includes('raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/dev/dist/dictionaries.json')));
 
   // 3. Checking again 3 days later is throttled (no network requests)
   const countBeforeThrottle = requestedUrls.length;
@@ -608,7 +603,7 @@ test('Built userscript bundle has minimal grants, branch-matched @resource, zero
   assert.match(code, /@grant\s+GM_getResourceText/);
   assert.match(code, /@grant\s+GM_xmlhttpRequest/);
   assert.match(code, /@connect\s+raw\.githubusercontent\.com/);
-  assert.match(code, /@connect\s+cdn\.jsdelivr\.net/);
+  assert.doesNotMatch(code, /cdn\.jsdelivr\.net/);
   assert.match(code, /@connect\s+translate\.googleapis\.com/);
 
   // Must not contain menu or scanner grants

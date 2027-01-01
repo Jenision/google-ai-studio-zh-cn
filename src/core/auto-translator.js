@@ -229,6 +229,7 @@ export class AutoTranslator {
         this.requester({
           method: 'GET',
           url,
+          anonymous: true,
           timeout: 8000,
           onload: (res) => {
             try {

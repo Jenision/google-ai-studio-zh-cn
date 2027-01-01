@@ -23,7 +23,6 @@ export function buildUserScriptMeta(version = USER_SCRIPT_VERSION) {
 // @grant        GM_getResourceText
 // @grant        GM_xmlhttpRequest
 // @connect      raw.githubusercontent.com
-// @connect      cdn.jsdelivr.net
 // @connect      translate.googleapis.com
 // @run-at       document-idle
 // ==/UserScript==`;
@@ -32,7 +31,7 @@ export function buildUserScriptMeta(version = USER_SCRIPT_VERSION) {
 export function buildChromeXtLoader(version = USER_SCRIPT_VERSION) {
   const branch = resolveBranchFromVersion(version);
   const resourceUrl = `https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/${branch}/dist/dictionaries.json`;
-  const mainScriptUrl = `https://cdn.jsdelivr.net/gh/Jenision/google-ai-studio-zh-cn@${branch}/dist/google-ai-studio-zh-cn.user.js`;
+  const mainScriptUrl = `https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/${branch}/dist/google-ai-studio-zh-cn.user.js`;
 
   return `// ==UserScript==
 // @name         Google AI Studio 完整汉化 (ChromeXt)
@@ -49,7 +48,6 @@ export function buildChromeXtLoader(version = USER_SCRIPT_VERSION) {
 // @grant        GM_getResourceText
 // @grant        GM_xmlhttpRequest
 // @connect      raw.githubusercontent.com
-// @connect      cdn.jsdelivr.net
 // @connect      translate.googleapis.com
 // @run-at       document-idle
 // @require      ${mainScriptUrl}

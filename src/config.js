@@ -14,7 +14,6 @@ export const DICT_BRANCH = typeof __DICT_BRANCH__ === 'string' ? __DICT_BRANCH__
 export function getDictRemoteBases(branch = DICT_BRANCH) {
   return [
     `https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/${branch}/dist`,
-    `https://cdn.jsdelivr.net/gh/Jenision/google-ai-studio-zh-cn@${branch}/dist`,
   ];
 }
 
