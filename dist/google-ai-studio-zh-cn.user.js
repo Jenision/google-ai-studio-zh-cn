@@ -1769,18 +1769,66 @@
       globalThis.addEventListener("popstate", trigger);
     }
   }
+  function scheduleResourceRetry(dictLoader, onLoaded) {
+    let stopped = false;
+    let attempts = 0;
+    const maxAttempts = 10;
+    let timer = null;
+    const stop = () => {
+      stopped = true;
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    };
+    const tryInit = () => {
+      if (stopped || attempts >= maxAttempts) {
+        return;
+      }
+      attempts += 1;
+      const result = dictLoader.initSync();
+      if (result.source !== "none") {
+        stop();
+        onLoaded();
+        return;
+      }
+      if (attempts < maxAttempts) {
+        timer = setTimeout(tryInit, 300);
+      }
+    };
+    if (typeof globalThis.addEventListener === "function") {
+      globalThis.addEventListener(
+        "load",
+        () => {
+          tryInit();
+        },
+        { once: true }
+      );
+    }
+    timer = setTimeout(tryInit, 100);
+    return stop;
+  }
   function bootstrap() {
     const dictLoader = new DictionaryLoader();
-    dictLoader.initSync();
+    const initResult = dictLoader.initSync();
     const autoTranslator = new AutoTranslator();
     const engine = new TranslatorEngine({ autoTranslator });
     engine.start();
     hookSpaNavigation(() => {
       engine.rescan();
     });
-    dictLoader.checkRemoteUpdate(() => {
+    let stopRetry = () => {
+    };
+    const applyDictionaryUpdate = () => {
+      stopRetry();
       engine.restoreAll();
       engine.rescan();
+    };
+    if (initResult.source === "none") {
+      stopRetry = scheduleResourceRetry(dictLoader, applyDictionaryUpdate);
+    }
+    dictLoader.checkRemoteUpdate(applyDictionaryUpdate, {
+      force: initResult.source === "none"
     }).catch(() => {
     });
   }
