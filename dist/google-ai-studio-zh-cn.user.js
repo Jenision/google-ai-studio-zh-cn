@@ -1013,16 +1013,32 @@
       updatedAt
     };
   }
+  function resolveGmFn(localFn, globalKey) {
+    if (typeof localFn === "function") {
+      return localFn;
+    }
+    return typeof globalThis[globalKey] === "function" ? globalThis[globalKey].bind(globalThis) : null;
+  }
   var DictionaryLoader = class {
     constructor(options = {}) {
-      this.getValue = options.getValue || ((key, def) => typeof globalThis.GM_getValue === "function" ? globalThis.GM_getValue(key, def) : def);
+      const gmGetValue = resolveGmFn(typeof GM_getValue === "function" ? GM_getValue : null, "GM_getValue");
+      const gmSetValue = resolveGmFn(typeof GM_setValue === "function" ? GM_setValue : null, "GM_setValue");
+      const gmGetResourceText = resolveGmFn(
+        typeof GM_getResourceText === "function" ? GM_getResourceText : null,
+        "GM_getResourceText"
+      );
+      const gmXhr = resolveGmFn(
+        typeof GM_xmlhttpRequest === "function" ? GM_xmlhttpRequest : null,
+        "GM_xmlhttpRequest"
+      );
+      this.getValue = options.getValue || ((key, def) => gmGetValue ? gmGetValue(key, def) : def);
       this.setValue = options.setValue || ((key, val) => {
-        if (typeof globalThis.GM_setValue === "function") {
-          globalThis.GM_setValue(key, val);
+        if (gmSetValue) {
+          gmSetValue(key, val);
         }
       });
-      this.getResourceText = options.getResourceText !== void 0 ? options.getResourceText : typeof globalThis.GM_getResourceText === "function" ? globalThis.GM_getResourceText.bind(globalThis) : null;
-      this.requester = options.requester !== void 0 ? options.requester : typeof globalThis.GM_xmlhttpRequest === "function" ? globalThis.GM_xmlhttpRequest.bind(globalThis) : null;
+      this.getResourceText = options.getResourceText !== void 0 ? options.getResourceText : gmGetResourceText;
+      this.requester = options.requester !== void 0 ? options.requester : gmXhr;
       this.now = options.now || (() => Date.now());
       this.branch = options.branch || DICT_BRANCH;
       this.remoteBases = options.remoteBases || getDictRemoteBases(this.branch);
@@ -1165,15 +1181,27 @@
   function normalizeRawText(zh) {
     return String(zh || "").replace(/\s+/g, " ").trim();
   }
+  function resolveGmFn2(localFn, globalKey) {
+    if (typeof localFn === "function") {
+      return localFn;
+    }
+    return typeof globalThis[globalKey] === "function" ? globalThis[globalKey].bind(globalThis) : null;
+  }
   var AutoTranslator = class {
     constructor(options = {}) {
-      this.getValue = options.getValue || ((key, def) => typeof globalThis.GM_getValue === "function" ? globalThis.GM_getValue(key, def) : def);
+      const gmGetValue = resolveGmFn2(typeof GM_getValue === "function" ? GM_getValue : null, "GM_getValue");
+      const gmSetValue = resolveGmFn2(typeof GM_setValue === "function" ? GM_setValue : null, "GM_setValue");
+      const gmXhr = resolveGmFn2(
+        typeof GM_xmlhttpRequest === "function" ? GM_xmlhttpRequest : null,
+        "GM_xmlhttpRequest"
+      );
+      this.getValue = options.getValue || ((key, def) => gmGetValue ? gmGetValue(key, def) : def);
       this.setValue = options.setValue || ((key, val) => {
-        if (typeof globalThis.GM_setValue === "function") {
-          globalThis.GM_setValue(key, val);
+        if (gmSetValue) {
+          gmSetValue(key, val);
         }
       });
-      this.requester = options.requester !== void 0 ? options.requester : typeof globalThis.GM_xmlhttpRequest === "function" ? globalThis.GM_xmlhttpRequest.bind(globalThis) : null;
+      this.requester = options.requester !== void 0 ? options.requester : gmXhr;
       this.now = options.now || (() => Date.now());
       this.maxCacheEntries = options.maxCacheEntries || 500;
       this.cacheTtlMs = options.cacheTtlMs ?? AUTO_CACHE_TTL_MS;

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
 import {
   USER_SCRIPT_VERSION,
+  buildChromeXtLoader,
   buildUserScriptMeta,
   resolveBranchFromVersion,
 } from '../src/meta.js';
@@ -19,6 +20,7 @@ const DICT_DATA_DIR = path.join(DICT_DIR, 'data');
 const GLOSSARY_FILE = path.join(DICT_DIR, 'glossary.json');
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
 const OUTPUT_SCRIPT = path.join(DIST_DIR, 'google-ai-studio-zh-cn.user.js');
+const OUTPUT_CHROMEXT_SCRIPT = path.join(DIST_DIR, 'google-ai-studio-zh-cn-chromext.user.js');
 const OUTPUT_DICT = path.join(DIST_DIR, 'dictionaries.json');
 const OUTPUT_MANIFEST = path.join(DIST_DIR, 'dict-manifest.json');
 
@@ -226,6 +228,7 @@ function createBuildPlugin(version, branch) {
           validateVersionSync();
           const { exact, glossary, stats } = loadAndValidateDictionaries();
           latestManifest = emitDictionaryArtifacts(version, exact, glossary);
+          fs.writeFileSync(OUTPUT_CHROMEXT_SCRIPT, buildChromeXtLoader(version), 'utf8');
           latestStats = stats;
           return undefined;
         } catch (err) {

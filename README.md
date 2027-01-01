@@ -53,6 +53,7 @@
 浏览器类型 | 支持的脚本管理器
 :---: | :---:
 Chrome / Edge（Chromium 内核） | [Tampermonkey][Tampermonkey], [Violentmonkey][Violentmonkey], [ScriptCat][ScriptCat]
+Android Chrome（Root / LSPatch） | [ChromeXt][ChromeXt]（请使用下方 ChromeXt 专用安装源）
 Firefox（Gecko 内核） | [Tampermonkey][Tampermonkey], [Violentmonkey][Violentmonkey]
 Safari（macOS / iOS） | [Tampermonkey][Tampermonkey], [Stay][Stay]
 
@@ -69,6 +70,7 @@ Safari（macOS / iOS） | [Tampermonkey][Tampermonkey], [Stay][Stay]
    - [GitHub 源【预览版 `dev`】][github-dev-js]
    - [jsDelivr 源【正式版】][jsdelivr-main-js]
    - [GitHub 源【正式版】][github-main-js]
+   - [ChromeXt 专用源【Android Chrome · 预览版 `dev`】][jsdelivr-dev-chromext-js]（[GitHub 源][github-dev-chromext-js]）
 4. 访问或刷新 [https://aistudio.google.com/](https://aistudio.google.com/) 即可生效；如需临时关闭，直接在脚本管理器中关闭本脚本开关即可。
 
 > [!NOTE]
@@ -235,8 +237,11 @@ google-ai-studio-zh-cn/
 [Tampermonkey]: https://www.tampermonkey.net/ "篡改猴"
 [Violentmonkey]: https://violentmonkey.github.io/ "暴力猴"
 [ScriptCat]: https://docs.scriptcat.org/ "脚本猫"
+[ChromeXt]: https://github.com/JingMatrix/ChromeXt "ChromeXt"
 [Stay]: https://apps.apple.com/cn/app/stay-for-safari-%E6%B5%8F%E8%A7%88%E5%99%A8%E4%BC%B4%E4%BE%A3/id1591620171 "Stay"
 [jsdelivr-dev-js]: https://cdn.jsdelivr.net/gh/Jenision/google-ai-studio-zh-cn@dev/dist/google-ai-studio-zh-cn.user.js "jsDelivr 源（预览版）"
 [github-dev-js]: https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/dev/dist/google-ai-studio-zh-cn.user.js "GitHub 源（预览版）"
+[jsdelivr-dev-chromext-js]: https://cdn.jsdelivr.net/gh/Jenision/google-ai-studio-zh-cn@dev/dist/google-ai-studio-zh-cn-chromext.user.js "jsDelivr 源（ChromeXt 专用 · 预览版）"
+[github-dev-chromext-js]: https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/dev/dist/google-ai-studio-zh-cn-chromext.user.js "GitHub 源（ChromeXt 专用 · 预览版）"
 [jsdelivr-main-js]: https://cdn.jsdelivr.net/gh/Jenision/google-ai-studio-zh-cn@main/dist/google-ai-studio-zh-cn.user.js "jsDelivr 源（正式版）"
 [github-main-js]: https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/main/dist/google-ai-studio-zh-cn.user.js "GitHub 源（正式版）"
