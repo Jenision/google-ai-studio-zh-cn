@@ -85,6 +85,8 @@ export class DictionaryLoader {
         }
       });
     this.requester = options.requester !== undefined ? options.requester : gmXhr;
+    this.requirePayload =
+      options.requirePayload !== undefined ? options.requirePayload : null;
     this.now = options.now || (() => Date.now());
     this.branch = options.branch || DICT_BRANCH;
     this.remoteBases = options.remoteBases || getDictRemoteBases(this.branch);
@@ -99,10 +101,35 @@ export class DictionaryLoader {
     }
   }
 
+  readRequirePayload() {
+    try {
+      const raw =
+        this.requirePayload !== null ? this.requirePayload : globalThis.__AISTUDIO_ZH_DICT__;
+      return parsePayload(raw);
+    } catch {
+      return null;
+    }
+  }
+
   initSync() {
     const cachedPayload = this.readCachedPayload();
+    const requirePayload = this.readRequirePayload();
+
+    if (cachedPayload && requirePayload) {
+      const preferCache =
+        cachedPayload.updatedAt > 0 && cachedPayload.updatedAt >= requirePayload.updatedAt;
+      const chosen = preferCache ? cachedPayload : requirePayload;
+      const source = preferCache ? 'cache' : 'require';
+      if (loadDictionaryPayload(chosen)) {
+        return { source, payload: chosen };
+      }
+    }
+
     if (cachedPayload && loadDictionaryPayload(cachedPayload)) {
       return { source: 'cache', payload: cachedPayload };
+    }
+    if (requirePayload && loadDictionaryPayload(requirePayload)) {
+      return { source: 'require', payload: requirePayload };
     }
     return { source: 'none', payload: null };
   }
@@ -118,6 +145,7 @@ export class DictionaryLoader {
           method: 'GET',
           url,
           anonymous: true,
+          forceCORS: true,
           timeout: 8000,
           onload: (res) => {
             try {

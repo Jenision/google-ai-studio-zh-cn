@@ -20,6 +20,7 @@ const GLOSSARY_FILE = path.join(DICT_DIR, 'glossary.json');
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
 const OUTPUT_SCRIPT = path.join(DIST_DIR, 'google-ai-studio-zh-cn.user.js');
 const OUTPUT_DICT = path.join(DIST_DIR, 'dictionaries.json');
+const OUTPUT_DICT_JS = path.join(DIST_DIR, 'dictionaries.js');
 const OUTPUT_MANIFEST = path.join(DIST_DIR, 'dict-manifest.json');
 
 const IS_WATCH = process.argv.includes('--watch');
@@ -208,7 +209,9 @@ function emitDictionaryArtifacts(version, exact, glossary) {
   };
 
   fs.mkdirSync(DIST_DIR, { recursive: true });
-  fs.writeFileSync(OUTPUT_DICT, `${JSON.stringify(dictPayload)}\n`, 'utf8');
+  const dictJson = JSON.stringify(dictPayload);
+  fs.writeFileSync(OUTPUT_DICT, `${dictJson}\n`, 'utf8');
+  fs.writeFileSync(OUTPUT_DICT_JS, `globalThis.__AISTUDIO_ZH_DICT__ = ${dictJson};\n`, 'utf8');
   fs.writeFileSync(OUTPUT_MANIFEST, `${JSON.stringify(manifestPayload, null, 2)}\n`, 'utf8');
 
   return manifestPayload;
@@ -253,7 +256,7 @@ function createBuildPlugin(version, branch) {
   };
 }
 
-function createBuildOptions(version, branch) {
+function createBuildOptions(version, branch, dictHash) {
   return {
     entryPoints: [path.join(SRC_DIR, 'main.js')],
     outfile: OUTPUT_SCRIPT,
@@ -268,7 +271,7 @@ function createBuildOptions(version, branch) {
       __DICT_BRANCH__: JSON.stringify(branch),
     },
     banner: {
-      js: `${buildUserScriptMeta(version).trim()}\n`,
+      js: `${buildUserScriptMeta(version, { branch, dictHash }).trim()}\n`,
     },
     logLevel: 'silent',
     plugins: [createBuildPlugin(version, branch)],
@@ -279,7 +282,9 @@ async function run() {
   const version = validateVersionSync();
   const branch = resolveBranchFromVersion(version);
   fs.mkdirSync(DIST_DIR, { recursive: true });
-  const options = createBuildOptions(version, branch);
+  const { exact, glossary } = loadAndValidateDictionaries();
+  const initialManifest = emitDictionaryArtifacts(version, exact, glossary);
+  const options = createBuildOptions(version, branch, initialManifest.hash);
 
   if (IS_WATCH) {
     const ctx = await esbuild.context(options);

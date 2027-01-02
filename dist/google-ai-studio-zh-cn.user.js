@@ -2,17 +2,18 @@
 // @name         Google AI Studio 完整汉化
 // @namespace    https://github.com/Jenision/google-ai-studio-zh-cn
 // @version      1.0.0-dev
-// @description  Google AI Studio (aistudio.google.com) 轻量简体中文界面汉化，核心脚本与远程词库解耦，支持本地缓存秒加载与每周静默热更新，长段说明由翻译引擎按白名单自动补译并结合术语表纠偏。
+// @description  Google AI Studio (aistudio.google.com) 轻量简体中文界面汉化，核心脚本与词库解耦，通过 @require 静态基线实现零网络依赖秒加载，支持本地缓存与每周静默热更新，长段说明由翻译引擎按白名单自动补译并结合术语表纠偏。
 // @author       AI Studio ZH-CN
 // @license      MIT
 // @match        https://aistudio.google.com/*
 // @icon         https://www.gstatic.com/aistudio/ai_studio_favicon_2_32x32.png
+// @require      https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/dev/dist/dictionaries.js?v=ce26595dab8e
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_xmlhttpRequest
 // @connect      raw.githubusercontent.com
 // @connect      translate.googleapis.com
-// @run-at       document-idle
+// @run-at       document-end
 // ==/UserScript==
 
 (() => {
@@ -1029,6 +1030,7 @@
         }
       });
       this.requester = options.requester !== void 0 ? options.requester : gmXhr;
+      this.requirePayload = options.requirePayload !== void 0 ? options.requirePayload : null;
       this.now = options.now || (() => Date.now());
       this.branch = options.branch || DICT_BRANCH;
       this.remoteBases = options.remoteBases || getDictRemoteBases(this.branch);
@@ -1041,10 +1043,30 @@
         return null;
       }
     }
+    readRequirePayload() {
+      try {
+        const raw = this.requirePayload !== null ? this.requirePayload : globalThis.__AISTUDIO_ZH_DICT__;
+        return parsePayload(raw);
+      } catch {
+        return null;
+      }
+    }
     initSync() {
       const cachedPayload = this.readCachedPayload();
+      const requirePayload = this.readRequirePayload();
+      if (cachedPayload && requirePayload) {
+        const preferCache = cachedPayload.updatedAt > 0 && cachedPayload.updatedAt >= requirePayload.updatedAt;
+        const chosen = preferCache ? cachedPayload : requirePayload;
+        const source = preferCache ? "cache" : "require";
+        if (loadDictionaryPayload(chosen)) {
+          return { source, payload: chosen };
+        }
+      }
       if (cachedPayload && loadDictionaryPayload(cachedPayload)) {
         return { source: "cache", payload: cachedPayload };
+      }
+      if (requirePayload && loadDictionaryPayload(requirePayload)) {
+        return { source: "require", payload: requirePayload };
       }
       return { source: "none", payload: null };
     }
@@ -1059,6 +1081,7 @@
             method: "GET",
             url,
             anonymous: true,
+            forceCORS: true,
             timeout: 8e3,
             onload: (res) => {
               try {
@@ -1315,6 +1338,7 @@
             method: "GET",
             url,
             anonymous: true,
+            forceCORS: true,
             timeout: 8e3,
             onload: (res) => {
               try {

@@ -26,6 +26,7 @@ const DICT_DATA_DIR = path.join(ROOT_DIR, 'src', 'dictionaries', 'data');
 const GLOSSARY_FILE = path.join(ROOT_DIR, 'src', 'dictionaries', 'glossary.json');
 const DIST_SCRIPT = path.join(ROOT_DIR, 'dist', 'google-ai-studio-zh-cn.user.js');
 const DIST_DICT = path.join(ROOT_DIR, 'dist', 'dictionaries.json');
+const DIST_DICT_JS = path.join(ROOT_DIR, 'dist', 'dictionaries.js');
 const DIST_MANIFEST = path.join(ROOT_DIR, 'dist', 'dict-manifest.json');
 const PKG_VERSION = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8')).version;
 
@@ -582,14 +583,23 @@ test('TranslatorEngine protects icons/code/.notranslate and docs routes skip art
   assert.equal(xapText.nodeValue, 'Code execution');
 });
 
-test('Built userscript bundle has minimal grants, no @resource blocking, zero menus/globals, and translates via cached dict', () => {
+test('Built userscript bundle has minimal grants, @require baseline dict, zero menus/globals, and translates without GM_xmlhttpRequest', () => {
   assert.ok(fs.existsSync(DIST_SCRIPT), `Missing built bundle: ${DIST_SCRIPT}`);
+  assert.ok(fs.existsSync(DIST_DICT_JS), `Missing built @require dict: ${DIST_DICT_JS}`);
   const code = fs.readFileSync(DIST_SCRIPT, 'utf8');
+  const dictJsCode = fs.readFileSync(DIST_DICT_JS, 'utf8');
   const expectedBranch = resolveBranchFromVersion(PKG_VERSION);
 
   assert.match(code, /==UserScript==/);
   assert.ok(code.includes(`@version      ${PKG_VERSION}`));
   assert.ok(code.includes(`"${expectedBranch}"`));
+  assert.match(
+    code,
+    new RegExp(
+      `@require\\s+https://raw\\.githubusercontent\\.com/Jenision/google-ai-studio-zh-cn/${expectedBranch}/dist/dictionaries\\.js\\?v=${BUILT_MANIFEST.hash}`,
+    ),
+  );
+  assert.match(code, /@run-at\s+document-end/);
   assert.doesNotMatch(code, /@resource\s+/);
   assert.doesNotMatch(code, /GM_getResourceText/);
   assert.match(code, /@grant\s+GM_getValue/);
@@ -603,6 +613,7 @@ test('Built userscript bundle has minimal grants, no @resource blocking, zero me
   assert.doesNotMatch(code, /GM_registerMenuCommand/);
   assert.doesNotMatch(code, /GM_setClipboard/);
 
+  const dictScript = new vm.Script(dictJsCode, { filename: 'dictionaries.js' });
   const script = new vm.Script(code, { filename: 'google-ai-studio-zh-cn.user.js' });
 
   const mockDoc = createMockDoc('Dashboard | Google AI Studio');
@@ -611,7 +622,7 @@ test('Built userscript bundle has minimal grants, no @resource blocking, zero me
   btn.appendChild(titleText);
   mockDoc.body.appendChild(btn);
 
-  const store = new Map([['aistudio_zh_dict_cache_v1', BUILT_DICT_RAW]]);
+  const store = new Map();
   const context = vm.createContext({
     console,
     setTimeout,
@@ -630,6 +641,8 @@ test('Built userscript bundle has minimal grants, no @resource blocking, zero me
   });
   context.globalThis = context;
 
+  // Simulate ChromeXt/Tampermonkey loading @require dictionaries.js before main script with empty cache and no network
+  dictScript.runInContext(context);
   script.runInContext(context);
 
   assert.equal(mockDoc.title, '仪表盘 | Google AI Studio');

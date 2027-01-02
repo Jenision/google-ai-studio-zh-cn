@@ -230,6 +230,7 @@ export class AutoTranslator {
           method: 'GET',
           url,
           anonymous: true,
+          forceCORS: true,
           timeout: 8000,
           onload: (res) => {
             try {
