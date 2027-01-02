@@ -1,9 +1,12 @@
 {
   "name": "google-ai-studio-zh-cn",
-  "version": "1.0.0-dev",
+  "version": "1.0.0",
   "description": "Google AI Studio (aistudio.google.com) 完整简体中文汉化油猴脚本",
   "type": "module",
   "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "keywords": [
     "google-ai-studio",
     "tampermonkey",

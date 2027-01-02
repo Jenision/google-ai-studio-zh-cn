@@ -1,13 +1,17 @@
 // ==UserScript==
 // @name         Google AI Studio 完整汉化
 // @namespace    https://github.com/Jenision/google-ai-studio-zh-cn
-// @version      1.0.0-dev
+// @version      1.0.0
 // @description  Google AI Studio (aistudio.google.com) 轻量简体中文界面汉化，核心脚本与词库解耦，通过 @require 静态基线实现零网络依赖秒加载，支持本地缓存与每周静默热更新，长段说明由翻译引擎按白名单自动补译并结合术语表纠偏。
-// @author       AI Studio ZH-CN
+// @author       Jenision
 // @license      MIT
+// @homepageURL  https://github.com/Jenision/google-ai-studio-zh-cn
+// @supportURL   https://github.com/Jenision/google-ai-studio-zh-cn/issues
+// @updateURL    https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/main/dist/google-ai-studio-zh-cn.user.js
+// @downloadURL  https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/main/dist/google-ai-studio-zh-cn.user.js
 // @match        https://aistudio.google.com/*
 // @icon         https://www.gstatic.com/aistudio/ai_studio_favicon_2_32x32.png
-// @require      https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/dev/dist/dictionaries.js?v=ce26595dab8e
+// @require      https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/main/dist/dictionaries.js?v=71294f0a32db
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_xmlhttpRequest
@@ -25,7 +29,7 @@
   };
   var DICT_CHECK_INTERVAL_MS = 7 * 24 * 60 * 60 * 1e3;
   var AUTO_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1e3;
-  var DICT_BRANCH = true ? "dev" : "dev";
+  var DICT_BRANCH = true ? "main" : "dev";
   function getDictRemoteBases(branch = DICT_BRANCH) {
     return [
       `https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/${branch}/dist`
@@ -155,7 +159,6 @@
     "xap-inline-dialog-container",
     "mat-dialog-container",
     ".mat-mdc-dialog-container",
-    ".cdk-overlay-pane",
     '[role="dialog"]',
     '[role="alertdialog"]',
     // Updates / What's New / Promo / Zero-state / Template cards / Empty states / Notices
@@ -192,6 +195,11 @@
     ".devsite-article-body",
     "ms-docs-content",
     "ms-doc-content",
+    "mat-option",
+    ".mat-mdc-option",
+    ".mat-mdc-select-panel",
+    '[role="option"]',
+    '[role="listbox"]',
     ".notranslate",
     "textarea",
     "input",
@@ -320,6 +328,10 @@
     start: "开始",
     stop: "停止"
   };
+  var TIME_EXPRESSION_RE = /^(?:just now|today|yesterday|this week|this month|\d+\s+(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?)\s+ago|(?:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)\s+\d{1,2}(?:,?\s*\d{4})?|\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}:\d{2}(?:\s*[AP]M)?|on\s+.+|at\s+\d{1,2}:\d{2}.*)$/i;
+  function isTimeLikeFragment(text) {
+    return TIME_EXPRESSION_RE.test(String(text || "").trim());
+  }
   function formatMonthYear(monthStr, yearStr) {
     const m = MONTH_MAP[monthStr.toLowerCase()];
     if (!m) {
@@ -417,17 +429,32 @@
     {
       name: "last_edited_prefix",
       regex: /^Last edited\s+(.+)$/i,
-      replace: (_, rest, helpers) => `上次编辑于 ${helpers.translateFragment(rest)}`
+      replace: (_, rest, helpers) => {
+        if (!isTimeLikeFragment(rest)) {
+          return null;
+        }
+        return `上次编辑于 ${helpers.translateFragment(rest)}`;
+      }
     },
     {
       name: "updated_prefix",
       regex: /^Updated\s+(.+)$/i,
-      replace: (_, rest, helpers) => `更新于 ${helpers.translateFragment(rest)}`
+      replace: (_, rest, helpers) => {
+        if (!isTimeLikeFragment(rest)) {
+          return null;
+        }
+        return `更新于 ${helpers.translateFragment(rest)}`;
+      }
     },
     {
       name: "created_prefix",
       regex: /^Created\s+(.+)$/i,
-      replace: (_, rest, helpers) => `创建于 ${helpers.translateFragment(rest)}`
+      replace: (_, rest, helpers) => {
+        if (!isTimeLikeFragment(rest)) {
+          return null;
+        }
+        return `创建于 ${helpers.translateFragment(rest)}`;
+      }
     },
     {
       name: "knowledge_cutoff_month_year",
@@ -473,12 +500,12 @@
     // Keyboard shortcut hints in labels / buttons
     {
       name: "run_with_shortcut",
-      regex: /^Run\s*\(([^)]+)\)$/i,
+      regex: /^Run\s*\(((?:Ctrl|Cmd|Alt|Shift|Meta|Option|Enter|Return|⌘|⌥|⌃|⏎)[^)]*)\)$/i,
       replace: (_, shortcut) => `运行 (${shortcut})`
     },
     {
       name: "save_with_shortcut",
-      regex: /^Save\s*\(([^)]+)\)$/i,
+      regex: /^Save\s*\(((?:Ctrl|Cmd|Alt|Shift|Meta|Option|Enter|Return|⌘|⌥|⌃|⏎)[^)]*)\)$/i,
       replace: (_, shortcut) => `保存 (${shortcut})`
     },
     // Delete confirmation prompt
@@ -496,17 +523,17 @@
     // Dynamic hero / promo / model callouts
     {
       name: "build_with_model",
-      regex: /^Build with\s+(.+)$/i,
+      regex: /^Build with\s+((?:Gemini|Gemma|Imagen|Veo|Lyria|LearnLM|Antigravity)\b(?:[^.!?]|\.\d){0,40})$/i,
       replace: (_, model) => `使用 ${model} 开始构建`
     },
     {
       name: "try_model_today",
-      regex: /^Try\s+((?:Gemini|Gemma|Imagen|Veo|Lyria|LearnLM)\b.+?)\s+today$/i,
+      regex: /^Try\s+((?:Gemini|Gemma|Imagen|Veo|Lyria|LearnLM|Antigravity)\b(?:[^.!?]|\.\d){0,40}?)\s+today$/i,
       replace: (_, model) => `立即体验 ${model}`
     },
     {
       name: "try_model",
-      regex: /^Try\s+((?:Gemini|Gemma|Imagen|Veo|Lyria|LearnLM)\b.+)$/i,
+      regex: /^Try\s+((?:Gemini|Gemma|Imagen|Veo|Lyria|LearnLM|Antigravity)(?:[\s-]+(?:[\d.]+|Pro|Flash|Ultra|Nano|Lite|Live|Thinking|Preview|Experimental|Exp|Audio|Native|TTS|Image|Video|Robotics|ER|Embedding|Fast|Hydrogen|Helium|Neon|Carbon|Latest|\([^)]+\)))*)$/i,
       replace: (_, model) => `体验 ${model}`
     },
     // Hybrid official i18n mixed-language templates
@@ -565,7 +592,7 @@
         if (!cleanTail || cleanTail === "..." || cleanTail === "…") {
           return `最高支持 ${max}。超过 ${threshold} 的回复可能耗时更长...`;
         }
-        return `最高支持 ${max}。超过 ${threshold} 的回复 ${cleanTail}`;
+        return null;
       }
     },
     {
@@ -689,7 +716,7 @@
     // Model alias & pointer descriptions
     {
       name: "model_points_to",
-      regex: /^Points to\s+(.+)$/i,
+      regex: /^Points to\s+([a-z0-9][a-z0-9._/-]*)$/i,
       replace: (_, target) => `指向 ${target}`
     },
     {
@@ -706,7 +733,7 @@
     // What's new model launch headings: "Gemini Live 1 is now available"
     {
       name: "model_now_available",
-      regex: /^(.+?)\s+is now available\.?$/i,
+      regex: /^((?:Gemini|Gemma|Imagen|Veo|Lyria|LearnLM|Antigravity)\b(?:[^.!?]|\.\d){0,45})\s+is now available\.?$/i,
       replace: (_, model) => `${model} 现已上线`
     },
     // Pricing per 1M tokens
@@ -915,17 +942,10 @@
         return `${stemHit}${ellipsis}`;
       }
     }
-    const helpers = {
-      isKnownTerm,
-      translateFragment(fragment) {
-        const inner = translateTrimmed(String(fragment || "").trim());
-        return inner !== null ? inner : fragment;
-      }
-    };
     for (const pattern of REGEX_PATTERNS) {
       const match = normalized.match(pattern.regex);
       if (match) {
-        const replaced = pattern.replace(...match, helpers);
+        const replaced = pattern.replace(...match, PATTERN_HELPERS);
         if (replaced && replaced !== normalized) {
           return replaced;
         }
@@ -940,6 +960,13 @@
     }
     return EXACT_DICT.has(normalized) || LOWER_DICT.has(normalized.toLowerCase());
   }
+  var PATTERN_HELPERS = {
+    isKnownTerm,
+    translateFragment(fragment) {
+      const inner = translateTrimmed(String(fragment || "").trim());
+      return inner !== null ? inner : fragment;
+    }
+  };
   function translateText(rawText) {
     if (typeof rawText !== "string" || !rawText) {
       return { translated: rawText, matched: false };
@@ -1054,6 +1081,13 @@
     initSync() {
       const cachedPayload = this.readCachedPayload();
       const requirePayload = this.readRequirePayload();
+      if (this.requirePayload === null && "__AISTUDIO_ZH_DICT__" in globalThis) {
+        try {
+          delete globalThis.__AISTUDIO_ZH_DICT__;
+        } catch {
+          globalThis.__AISTUDIO_ZH_DICT__ = void 0;
+        }
+      }
       if (cachedPayload && requirePayload) {
         const preferCache = cachedPayload.updatedAt > 0 && cachedPayload.updatedAt >= requirePayload.updatedAt;
         const chosen = preferCache ? cachedPayload : requirePayload;
@@ -1126,12 +1160,13 @@
       if (!manifest) {
         return { updated: false, reason: "manifest_failed" };
       }
-      this.setValue(STORAGE_KEYS.DICT_LAST_CHECK, nowMs);
       const current = getDictionaryMeta();
       if (current.hash && manifest.hash === current.hash) {
+        this.setValue(STORAGE_KEYS.DICT_LAST_CHECK, nowMs);
         return { updated: false, reason: "up_to_date" };
       }
       if (current.updatedAt > 0 && manifest.updatedAt > 0 && manifest.updatedAt < current.updatedAt) {
+        this.setValue(STORAGE_KEYS.DICT_LAST_CHECK, nowMs);
         return { updated: false, reason: "remote_older" };
       }
       const dictRaw = await this.fetchJsonWithFallback("dictionaries.json");
@@ -1142,11 +1177,12 @@
       if (manifest.hash && payload.hash && payload.hash !== manifest.hash) {
         return { updated: false, reason: "hash_mismatch" };
       }
-      try {
-        this.setValue(STORAGE_KEYS.DICT_CACHE, JSON.stringify(payload));
-      } catch {
-      }
       if (loadDictionaryPayload(payload)) {
+        this.setValue(STORAGE_KEYS.DICT_LAST_CHECK, nowMs);
+        try {
+          this.setValue(STORAGE_KEYS.DICT_CACHE, JSON.stringify(payload));
+        } catch {
+        }
         if (typeof onUpdated === "function") {
           onUpdated(payload);
         }
@@ -1161,7 +1197,7 @@
   var LATIN_WORD_RE = /[A-Za-z]{2,}/g;
   var URL_OR_EMAIL_RE = /(?:https?:\/\/|mailto:|wss?:\/\/|[^\s@]+@[^\s@]+\.[^\s@]+)/i;
   var MODEL_ID_ONLY_RE = /^(?:gemini|gemma|imagen|veo|lyria|antigravity|deep-research)[a-z0-9._/-]*$/i;
-  var MODEL_DISPLAY_NAME_RE = /^(?:Gemini|Gemma|Imagen|Veo|Lyria|LearnLM|Antigravity)(?:\s+(?:[\d.]+|Pro|Flash|Ultra|Nano|Lite|Live|Thinking|Preview|Experimental|Exp|Audio|Native|TTS|Image|Video|Robotics|Computer|Use|Hydrogen|Helium|Neon|Carbon|Latest|\([^)]+\)))+$/i;
+  var MODEL_DISPLAY_NAME_RE = /^(?:Gemini|Gemma|Imagen|Veo|Lyria|LearnLM|Antigravity)(?:[\s-]+(?:[\d.]+|Pro|Flash|Ultra|Nano|Lite|Live|Thinking|Preview|Experimental|Exp|Audio|Native|TTS|Image|Video|Robotics|ER|Embedding|Fast|Generate|IT|E\d+B|3n|Computer|Use|Hydrogen|Helium|Neon|Carbon|Latest|\([^)]+\)))+$/i;
   function normalizeRawText(zh) {
     return String(zh || "").replace(/\s+/g, " ").trim();
   }
@@ -1189,7 +1225,12 @@
       this.now = options.now || (() => Date.now());
       this.maxCacheEntries = options.maxCacheEntries || 500;
       this.cacheTtlMs = options.cacheTtlMs ?? AUTO_CACHE_TTL_MS;
+      this.saveDebounceMs = options.saveDebounceMs ?? 500;
+      this.saveTimer = null;
       this.cache = /* @__PURE__ */ new Map();
+      this.failedTexts = /* @__PURE__ */ new Set();
+      this.consecutiveFailures = 0;
+      this.circuitOpenUntil = 0;
       this.inFlight = /* @__PURE__ */ new Map();
       this.queue = [];
       this.activeCount = 0;
@@ -1232,7 +1273,24 @@
       } catch {
       }
     }
+    scheduleSaveCache() {
+      if (this.saveDebounceMs <= 0) {
+        this.saveCache();
+        return;
+      }
+      if (this.saveTimer) {
+        clearTimeout(this.saveTimer);
+      }
+      this.saveTimer = setTimeout(() => {
+        this.saveTimer = null;
+        this.saveCache();
+      }, this.saveDebounceMs);
+    }
     saveCache() {
+      if (this.saveTimer) {
+        clearTimeout(this.saveTimer);
+        this.saveTimer = null;
+      }
       try {
         while (this.cache.size > this.maxCacheEntries) {
           const oldestKey = this.cache.keys().next().value;
@@ -1250,9 +1308,11 @@
       }
       if (this.isExpired(entry.ts)) {
         this.cache.delete(trimmed);
-        this.saveCache();
+        this.scheduleSaveCache();
         return null;
       }
+      this.cache.delete(trimmed);
+      this.cache.set(trimmed, entry);
       return applyGlossary(entry.raw);
     }
     isEligibleContext(el, trimmed, doc) {
@@ -1280,6 +1340,13 @@
       }
       return false;
     }
+    markFailed(text) {
+      if (this.failedTexts.size >= this.maxCacheEntries) {
+        const oldest = this.failedTexts.values().next().value;
+        this.failedTexts.delete(oldest);
+      }
+      this.failedTexts.add(text);
+    }
     requestTranslation(trimmed, onResolved) {
       if (!trimmed) {
         return;
@@ -1290,6 +1357,12 @@
         return;
       }
       if (typeof this.requester !== "function") {
+        return;
+      }
+      if (this.failedTexts.has(trimmed)) {
+        return;
+      }
+      if (this.circuitOpenUntil > 0 && this.now() < this.circuitOpenUntil) {
         return;
       }
       let waiters = this.inFlight.get(trimmed);
@@ -1310,8 +1383,11 @@
           const waiters = this.inFlight.get(text);
           this.inFlight.delete(text);
           if (rawTranslated && rawTranslated !== text) {
+            this.consecutiveFailures = 0;
+            this.circuitOpenUntil = 0;
+            this.cache.delete(text);
             this.cache.set(text, { raw: rawTranslated, ts: this.now() });
-            this.saveCache();
+            this.scheduleSaveCache();
             const finalText = applyGlossary(rawTranslated);
             if (waiters) {
               for (const cb of waiters) {
@@ -1321,9 +1397,26 @@
                 }
               }
             }
+          } else {
+            this.markFailed(text);
+            if (!rawTranslated) {
+              this.consecutiveFailures += 1;
+              if (this.consecutiveFailures >= 5) {
+                this.circuitOpenUntil = this.now() + 60 * 1e3;
+                this.consecutiveFailures = 0;
+              }
+            } else {
+              this.consecutiveFailures = 0;
+            }
           }
         }).catch(() => {
           this.inFlight.delete(text);
+          this.markFailed(text);
+          this.consecutiveFailures += 1;
+          if (this.consecutiveFailures >= 5) {
+            this.circuitOpenUntil = this.now() + 60 * 1e3;
+            this.consecutiveFailures = 0;
+          }
         }).finally(() => {
           this.activeCount -= 1;
           this.drainQueue();
@@ -1375,6 +1468,9 @@
     }
     return setTimeout(callback, 0);
   }
+  function isNodeDisconnected(node) {
+    return Boolean(node && "isConnected" in node && node.isConnected === false);
+  }
   var TranslatorEngine = class {
     constructor(options = {}) {
       this.doc = options.doc || globalThis.document;
@@ -1385,12 +1481,31 @@
       this.titleObserver = null;
       this.flushScheduled = false;
       this.pendingNodes = /* @__PURE__ */ new Set();
+      this.pendingAttrNodes = /* @__PURE__ */ new Set();
       this.originalTextMap = /* @__PURE__ */ new WeakMap();
       this.originalAttrMap = /* @__PURE__ */ new WeakMap();
       this.originalTitle = null;
       this.translatedTitle = null;
+      this.lastPathname = this.getCurrentPathname();
+      this.routeRescanTimer = null;
     }
-    translateTextNode(node) {
+    getCurrentPathname() {
+      return this.doc?.location?.pathname || globalThis.location?.pathname || "";
+    }
+    checkRouteChange() {
+      const currentPath = this.getCurrentPathname();
+      if (currentPath && currentPath !== this.lastPathname) {
+        this.lastPathname = currentPath;
+        if (this.routeRescanTimer) {
+          clearTimeout(this.routeRescanTimer);
+        }
+        this.routeRescanTimer = setTimeout(() => {
+          this.routeRescanTimer = null;
+          this.rescan();
+        }, 150);
+      }
+    }
+    translateTextNode(node, skipExcludeCheck = false) {
       if (!node || node.nodeType !== NODE_TYPE_TEXT) {
         return false;
       }
@@ -1398,7 +1513,7 @@
       if (!parent || parent.nodeType !== NODE_TYPE_ELEMENT) {
         return false;
       }
-      if (isExcludedElement(parent, EXCLUDE_TEXT_SELECTOR) || isSkippedDocsBodyElement(parent, this.doc)) {
+      if (!skipExcludeCheck && (isExcludedElement(parent, EXCLUDE_TEXT_SELECTOR) || isSkippedDocsBodyElement(parent, this.doc))) {
         return false;
       }
       const current = node.nodeValue;
@@ -1436,7 +1551,7 @@
             return true;
           }
           this.autoTranslator.requestTranslation(trimmed, (zh) => {
-            if (!this.enabled || node.nodeValue !== current) {
+            if (!this.enabled || isNodeDisconnected(node) || node.nodeValue !== current) {
               return;
             }
             const translated = `${leading}${zh}${trailing}`;
@@ -1452,11 +1567,11 @@
       }
       return false;
     }
-    translateAttributes(el) {
+    translateAttributes(el, skipExcludeCheck = false) {
       if (!el || el.nodeType !== NODE_TYPE_ELEMENT) {
         return false;
       }
-      if (isExcludedElement(el, EXCLUDE_ATTR_SELECTOR) || isSkippedDocsBodyElement(el, this.doc)) {
+      if (!skipExcludeCheck && (isExcludedElement(el, EXCLUDE_ATTR_SELECTOR) || isSkippedDocsBodyElement(el, this.doc))) {
         return false;
       }
       let changed = false;
@@ -1519,14 +1634,23 @@
         return;
       }
       if (root.nodeType === NODE_TYPE_ELEMENT) {
-        this.translateAttributes(root);
-        const skipChildrenText = isExcludedElement(root, EXCLUDE_TEXT_SELECTOR) || isSkippedDocsBodyElement(root, this.doc);
+        if (isExcludedElement(root, EXCLUDE_ATTR_SELECTOR)) {
+          return;
+        }
+        if (isDocsPathname(this.getCurrentPathname()) && isExcludedElement(root, DOCS_ARTICLE_BODY_SELECTOR)) {
+          return;
+        }
+        const skippedDocs = isSkippedDocsBodyElement(root, this.doc);
+        if (!skippedDocs) {
+          this.translateAttributes(root, true);
+        }
+        const skipChildrenText = skippedDocs || isExcludedElement(root, EXCLUDE_TEXT_SELECTOR);
         const children = root.childNodes || [];
         for (let i = 0; i < children.length; i += 1) {
           const child = children[i];
           if (child.nodeType === NODE_TYPE_TEXT) {
             if (!skipChildrenText) {
-              this.translateTextNode(child);
+              this.translateTextNode(child, true);
             }
           } else if (child.nodeType === NODE_TYPE_ELEMENT) {
             this.translateSubtree(child);
@@ -1597,6 +1721,7 @@
       if (!this.enabled) {
         return;
       }
+      this.lastPathname = this.getCurrentPathname();
       const target = root || this.doc?.body || this.doc?.documentElement;
       this.runWithGuard(() => {
         this.translateDocumentTitle();
@@ -1618,28 +1743,49 @@
         }
       });
     }
-    queueNode(node) {
-      if (!node || !this.enabled) {
-        return;
-      }
-      this.pendingNodes.add(node);
+    scheduleFlush() {
       if (!this.flushScheduled) {
         this.flushScheduled = true;
         scheduleFrame(() => this.flushPending());
       }
     }
-    flushPending() {
-      this.flushScheduled = false;
-      if (!this.enabled || this.pendingNodes.size === 0) {
-        this.pendingNodes.clear();
+    queueNode(node) {
+      if (!node || !this.enabled) {
         return;
       }
+      this.pendingNodes.add(node);
+      this.scheduleFlush();
+    }
+    queueAttrNode(node) {
+      if (!node || !this.enabled) {
+        return;
+      }
+      this.pendingAttrNodes.add(node);
+      this.scheduleFlush();
+    }
+    flushPending() {
+      this.flushScheduled = false;
+      if (!this.enabled || this.pendingNodes.size === 0 && this.pendingAttrNodes.size === 0) {
+        this.pendingNodes.clear();
+        this.pendingAttrNodes.clear();
+        return;
+      }
+      this.checkRouteChange();
       const batch = Array.from(this.pendingNodes);
+      const attrBatch = Array.from(this.pendingAttrNodes);
       this.pendingNodes.clear();
+      this.pendingAttrNodes.clear();
       this.runWithGuard(() => {
         this.translateDocumentTitle();
         for (const node of batch) {
-          this.translateSubtree(node);
+          if (!isNodeDisconnected(node)) {
+            this.translateSubtree(node);
+          }
+        }
+        for (const node of attrBatch) {
+          if (!isNodeDisconnected(node)) {
+            this.translateAttributes(node);
+          }
         }
       });
     }
@@ -1647,6 +1793,7 @@
       if (!this.enabled || this.isApplying) {
         return;
       }
+      this.checkRouteChange();
       const immediateNodes = [];
       for (const mutation of mutations) {
         if (mutation.type === "characterData") {
@@ -1657,7 +1804,7 @@
             this.queueNode(mutation.target);
           }
         } else if (mutation.type === "attributes") {
-          this.queueNode(mutation.target);
+          this.queueAttrNode(mutation.target);
         } else if (mutation.type === "childList") {
           const added = mutation.addedNodes || [];
           for (let i = 0; i < added.length; i += 1) {
@@ -1674,7 +1821,9 @@
       if (immediateNodes.length > 0) {
         this.runWithGuard(() => {
           for (const node of immediateNodes) {
-            this.translateSubtree(node);
+            if (!isNodeDisconnected(node)) {
+              this.translateSubtree(node);
+            }
           }
         });
       }
@@ -1715,7 +1864,12 @@
     stop() {
       this.enabled = false;
       this.pendingNodes.clear();
+      this.pendingAttrNodes.clear();
       this.flushScheduled = false;
+      if (this.routeRescanTimer) {
+        clearTimeout(this.routeRescanTimer);
+        this.routeRescanTimer = null;
+      }
       if (this.observer) {
         this.observer.disconnect();
         this.observer = null;
@@ -1730,10 +1884,6 @@
 
   // src/main.js
   function hookSpaNavigation(onNavigate) {
-    const historyObj = globalThis.history;
-    if (!historyObj) {
-      return;
-    }
     let timer = null;
     const trigger = () => {
       if (timer) {
@@ -1741,21 +1891,39 @@
       }
       timer = setTimeout(() => onNavigate(), 150);
     };
-    for (const method of ["pushState", "replaceState"]) {
-      const original = historyObj[method];
-      if (typeof original === "function") {
-        historyObj[method] = function wrappedHistoryMethod(...args) {
-          const ret = original.apply(this, args);
-          trigger();
-          return ret;
-        };
+    const historyObj = globalThis.history;
+    if (historyObj) {
+      for (const method of ["pushState", "replaceState"]) {
+        try {
+          const original = historyObj[method];
+          if (typeof original === "function") {
+            historyObj[method] = function wrappedHistoryMethod(...args) {
+              const ret = original.apply(this, args);
+              trigger();
+              return ret;
+            };
+          }
+        } catch {
+        }
       }
     }
     if (typeof globalThis.addEventListener === "function") {
       globalThis.addEventListener("popstate", trigger);
+      globalThis.addEventListener("hashchange", trigger);
+    }
+    const navObj = globalThis.navigation;
+    if (navObj && typeof navObj.addEventListener === "function") {
+      try {
+        navObj.addEventListener("navigatesuccess", trigger);
+      } catch {
+      }
     }
   }
   function bootstrap() {
+    const doc = globalThis.document;
+    if (doc?.contentType && !String(doc.contentType).toLowerCase().includes("html")) {
+      return;
+    }
     const dictLoader = new DictionaryLoader();
     const initResult = dictLoader.initSync();
     const autoTranslator = new AutoTranslator();
@@ -1773,5 +1941,8 @@
     }).catch(() => {
     });
   }
-  bootstrap();
+  try {
+    bootstrap();
+  } catch {
+  }
 })();
