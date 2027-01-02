@@ -51,6 +51,13 @@ const ACTION_VERB_MAP = {
   stop: '停止',
 };
 
+const TIME_EXPRESSION_RE =
+  /^(?:just now|today|yesterday|this week|this month|\d+\s+(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?)\s+ago|(?:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)\s+\d{1,2}(?:,?\s*\d{4})?|\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}:\d{2}(?:\s*[AP]M)?|on\s+.+|at\s+\d{1,2}:\d{2}.*)$/i;
+
+function isTimeLikeFragment(text) {
+  return TIME_EXPRESSION_RE.test(String(text || '').trim());
+}
+
 function formatMonthYear(monthStr, yearStr) {
   const m = MONTH_MAP[monthStr.toLowerCase()];
   if (!m) {
@@ -153,17 +160,32 @@ export const REGEX_PATTERNS = [
   {
     name: 'last_edited_prefix',
     regex: /^Last edited\s+(.+)$/i,
-    replace: (_, rest, helpers) => `上次编辑于 ${helpers.translateFragment(rest)}`,
+    replace: (_, rest, helpers) => {
+      if (!isTimeLikeFragment(rest)) {
+        return null;
+      }
+      return `上次编辑于 ${helpers.translateFragment(rest)}`;
+    },
   },
   {
     name: 'updated_prefix',
     regex: /^Updated\s+(.+)$/i,
-    replace: (_, rest, helpers) => `更新于 ${helpers.translateFragment(rest)}`,
+    replace: (_, rest, helpers) => {
+      if (!isTimeLikeFragment(rest)) {
+        return null;
+      }
+      return `更新于 ${helpers.translateFragment(rest)}`;
+    },
   },
   {
     name: 'created_prefix',
     regex: /^Created\s+(.+)$/i,
-    replace: (_, rest, helpers) => `创建于 ${helpers.translateFragment(rest)}`,
+    replace: (_, rest, helpers) => {
+      if (!isTimeLikeFragment(rest)) {
+        return null;
+      }
+      return `创建于 ${helpers.translateFragment(rest)}`;
+    },
   },
   {
     name: 'knowledge_cutoff_month_year',
@@ -211,12 +233,12 @@ export const REGEX_PATTERNS = [
   // Keyboard shortcut hints in labels / buttons
   {
     name: 'run_with_shortcut',
-    regex: /^Run\s*\(([^)]+)\)$/i,
+    regex: /^Run\s*\(((?:Ctrl|Cmd|Alt|Shift|Meta|Option|Enter|Return|⌘|⌥|⌃|⏎)[^)]*)\)$/i,
     replace: (_, shortcut) => `运行 (${shortcut})`,
   },
   {
     name: 'save_with_shortcut',
-    regex: /^Save\s*\(([^)]+)\)$/i,
+    regex: /^Save\s*\(((?:Ctrl|Cmd|Alt|Shift|Meta|Option|Enter|Return|⌘|⌥|⌃|⏎)[^)]*)\)$/i,
     replace: (_, shortcut) => `保存 (${shortcut})`,
   },
 
@@ -237,17 +259,18 @@ export const REGEX_PATTERNS = [
   // Dynamic hero / promo / model callouts
   {
     name: 'build_with_model',
-    regex: /^Build with\s+(.+)$/i,
+    regex: /^Build with\s+((?:Gemini|Gemma|Imagen|Veo|Lyria|LearnLM|Antigravity)\b(?:[^.!?]|\.\d){0,40})$/i,
     replace: (_, model) => `使用 ${model} 开始构建`,
   },
   {
     name: 'try_model_today',
-    regex: /^Try\s+((?:Gemini|Gemma|Imagen|Veo|Lyria|LearnLM)\b.+?)\s+today$/i,
+    regex: /^Try\s+((?:Gemini|Gemma|Imagen|Veo|Lyria|LearnLM|Antigravity)\b(?:[^.!?]|\.\d){0,40}?)\s+today$/i,
     replace: (_, model) => `立即体验 ${model}`,
   },
   {
     name: 'try_model',
-    regex: /^Try\s+((?:Gemini|Gemma|Imagen|Veo|Lyria|LearnLM)\b.+)$/i,
+    regex:
+      /^Try\s+((?:Gemini|Gemma|Imagen|Veo|Lyria|LearnLM|Antigravity)(?:[\s-]+(?:[\d.]+|Pro|Flash|Ultra|Nano|Lite|Live|Thinking|Preview|Experimental|Exp|Audio|Native|TTS|Image|Video|Robotics|ER|Embedding|Fast|Hydrogen|Helium|Neon|Carbon|Latest|\([^)]+\)))*)$/i,
     replace: (_, model) => `体验 ${model}`,
   },
 
@@ -308,7 +331,7 @@ export const REGEX_PATTERNS = [
       if (!cleanTail || cleanTail === '...' || cleanTail === '…') {
         return `最高支持 ${max}。超过 ${threshold} 的回复可能耗时更长...`;
       }
-      return `最高支持 ${max}。超过 ${threshold} 的回复 ${cleanTail}`;
+      return null;
     },
   },
   {
@@ -445,7 +468,7 @@ export const REGEX_PATTERNS = [
   // Model alias & pointer descriptions
   {
     name: 'model_points_to',
-    regex: /^Points to\s+(.+)$/i,
+    regex: /^Points to\s+([a-z0-9][a-z0-9._/-]*)$/i,
     replace: (_, target) => `指向 ${target}`,
   },
   {
@@ -466,7 +489,7 @@ export const REGEX_PATTERNS = [
   // What's new model launch headings: "Gemini Live 1 is now available"
   {
     name: 'model_now_available',
-    regex: /^(.+?)\s+is now available\.?$/i,
+    regex: /^((?:Gemini|Gemma|Imagen|Veo|Lyria|LearnLM|Antigravity)\b(?:[^.!?]|\.\d){0,45})\s+is now available\.?$/i,
     replace: (_, model) => `${model} 现已上线`,
   },
 

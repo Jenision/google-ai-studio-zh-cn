@@ -114,6 +114,13 @@ export class DictionaryLoader {
   initSync() {
     const cachedPayload = this.readCachedPayload();
     const requirePayload = this.readRequirePayload();
+    if (this.requirePayload === null && '__AISTUDIO_ZH_DICT__' in globalThis) {
+      try {
+        delete globalThis.__AISTUDIO_ZH_DICT__;
+      } catch {
+        globalThis.__AISTUDIO_ZH_DICT__ = undefined;
+      }
+    }
 
     if (cachedPayload && requirePayload) {
       const preferCache =
@@ -195,13 +202,13 @@ export class DictionaryLoader {
       return { updated: false, reason: 'manifest_failed' };
     }
 
-    this.setValue(STORAGE_KEYS.DICT_LAST_CHECK, nowMs);
-
     const current = getDictionaryMeta();
     if (current.hash && manifest.hash === current.hash) {
+      this.setValue(STORAGE_KEYS.DICT_LAST_CHECK, nowMs);
       return { updated: false, reason: 'up_to_date' };
     }
     if (current.updatedAt > 0 && manifest.updatedAt > 0 && manifest.updatedAt < current.updatedAt) {
+      this.setValue(STORAGE_KEYS.DICT_LAST_CHECK, nowMs);
       return { updated: false, reason: 'remote_older' };
     }
 
@@ -214,13 +221,13 @@ export class DictionaryLoader {
       return { updated: false, reason: 'hash_mismatch' };
     }
 
-    try {
-      this.setValue(STORAGE_KEYS.DICT_CACHE, JSON.stringify(payload));
-    } catch {
-      // Ignore storage quota errors
-    }
-
     if (loadDictionaryPayload(payload)) {
+      this.setValue(STORAGE_KEYS.DICT_LAST_CHECK, nowMs);
+      try {
+        this.setValue(STORAGE_KEYS.DICT_CACHE, JSON.stringify(payload));
+      } catch {
+        // Ignore storage quota errors
+      }
       if (typeof onUpdated === 'function') {
         onUpdated(payload);
       }

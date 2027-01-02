@@ -16,7 +16,7 @@ const LATIN_WORD_RE = /[A-Za-z]{2,}/g;
 const URL_OR_EMAIL_RE = /(?:https?:\/\/|mailto:|wss?:\/\/|[^\s@]+@[^\s@]+\.[^\s@]+)/i;
 const MODEL_ID_ONLY_RE = /^(?:gemini|gemma|imagen|veo|lyria|antigravity|deep-research)[a-z0-9._/-]*$/i;
 const MODEL_DISPLAY_NAME_RE =
-  /^(?:Gemini|Gemma|Imagen|Veo|Lyria|LearnLM|Antigravity)(?:\s+(?:[\d.]+|Pro|Flash|Ultra|Nano|Lite|Live|Thinking|Preview|Experimental|Exp|Audio|Native|TTS|Image|Video|Robotics|Computer|Use|Hydrogen|Helium|Neon|Carbon|Latest|\([^)]+\)))+$/i;
+  /^(?:Gemini|Gemma|Imagen|Veo|Lyria|LearnLM|Antigravity)(?:[\s-]+(?:[\d.]+|Pro|Flash|Ultra|Nano|Lite|Live|Thinking|Preview|Experimental|Exp|Audio|Native|TTS|Image|Video|Robotics|ER|Embedding|Fast|Generate|IT|E\d+B|3n|Computer|Use|Hydrogen|Helium|Neon|Carbon|Latest|\([^)]+\)))+$/i;
 
 function normalizeRawText(zh) {
   return String(zh || '')
@@ -51,7 +51,12 @@ export class AutoTranslator {
     this.now = options.now || (() => Date.now());
     this.maxCacheEntries = options.maxCacheEntries || 500;
     this.cacheTtlMs = options.cacheTtlMs ?? AUTO_CACHE_TTL_MS;
+    this.saveDebounceMs = options.saveDebounceMs ?? 500;
+    this.saveTimer = null;
     this.cache = new Map();
+    this.failedTexts = new Set();
+    this.consecutiveFailures = 0;
+    this.circuitOpenUntil = 0;
     this.inFlight = new Map();
     this.queue = [];
     this.activeCount = 0;
@@ -98,7 +103,25 @@ export class AutoTranslator {
     }
   }
 
+  scheduleSaveCache() {
+    if (this.saveDebounceMs <= 0) {
+      this.saveCache();
+      return;
+    }
+    if (this.saveTimer) {
+      clearTimeout(this.saveTimer);
+    }
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = null;
+      this.saveCache();
+    }, this.saveDebounceMs);
+  }
+
   saveCache() {
+    if (this.saveTimer) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+    }
     try {
       while (this.cache.size > this.maxCacheEntries) {
         const oldestKey = this.cache.keys().next().value;
@@ -118,9 +141,12 @@ export class AutoTranslator {
     }
     if (this.isExpired(entry.ts)) {
       this.cache.delete(trimmed);
-      this.saveCache();
+      this.scheduleSaveCache();
       return null;
     }
+    // Refresh recency for true LRU eviction
+    this.cache.delete(trimmed);
+    this.cache.set(trimmed, entry);
     return applyGlossary(entry.raw);
   }
 
@@ -162,6 +188,14 @@ export class AutoTranslator {
     return false;
   }
 
+  markFailed(text) {
+    if (this.failedTexts.size >= this.maxCacheEntries) {
+      const oldest = this.failedTexts.values().next().value;
+      this.failedTexts.delete(oldest);
+    }
+    this.failedTexts.add(text);
+  }
+
   requestTranslation(trimmed, onResolved) {
     if (!trimmed) {
       return;
@@ -174,6 +208,14 @@ export class AutoTranslator {
     }
 
     if (typeof this.requester !== 'function') {
+      return;
+    }
+
+    if (this.failedTexts.has(trimmed)) {
+      return;
+    }
+
+    if (this.circuitOpenUntil > 0 && this.now() < this.circuitOpenUntil) {
       return;
     }
 
@@ -198,8 +240,11 @@ export class AutoTranslator {
           const waiters = this.inFlight.get(text);
           this.inFlight.delete(text);
           if (rawTranslated && rawTranslated !== text) {
+            this.consecutiveFailures = 0;
+            this.circuitOpenUntil = 0;
+            this.cache.delete(text);
             this.cache.set(text, { raw: rawTranslated, ts: this.now() });
-            this.saveCache();
+            this.scheduleSaveCache();
             const finalText = applyGlossary(rawTranslated);
             if (waiters) {
               for (const cb of waiters) {
@@ -210,10 +255,27 @@ export class AutoTranslator {
                 }
               }
             }
+          } else {
+            this.markFailed(text);
+            if (!rawTranslated) {
+              this.consecutiveFailures += 1;
+              if (this.consecutiveFailures >= 5) {
+                this.circuitOpenUntil = this.now() + 60 * 1000;
+                this.consecutiveFailures = 0;
+              }
+            } else {
+              this.consecutiveFailures = 0;
+            }
           }
         })
         .catch(() => {
           this.inFlight.delete(text);
+          this.markFailed(text);
+          this.consecutiveFailures += 1;
+          if (this.consecutiveFailures >= 5) {
+            this.circuitOpenUntil = this.now() + 60 * 1000;
+            this.consecutiveFailures = 0;
+          }
         })
         .finally(() => {
           this.activeCount -= 1;

@@ -176,18 +176,10 @@ function translateTrimmed(trimmed) {
     }
   }
 
-  const helpers = {
-    isKnownTerm,
-    translateFragment(fragment) {
-      const inner = translateTrimmed(String(fragment || '').trim());
-      return inner !== null ? inner : fragment;
-    },
-  };
-
   for (const pattern of REGEX_PATTERNS) {
     const match = normalized.match(pattern.regex);
     if (match) {
-      const replaced = pattern.replace(...match, helpers);
+      const replaced = pattern.replace(...match, PATTERN_HELPERS);
       if (replaced && replaced !== normalized) {
         return replaced;
       }
@@ -205,14 +197,13 @@ export function isKnownTerm(text) {
   return EXACT_DICT.has(normalized) || LOWER_DICT.has(normalized.toLowerCase());
 }
 
-export function isIdentityTerm(text) {
-  const normalized = normalizeLookupKey(String(text || ''));
-  if (!normalized) {
-    return false;
-  }
-  const hit = lookupExactOrLower(normalized);
-  return hit !== null && hit.toLowerCase() === normalized.toLowerCase();
-}
+const PATTERN_HELPERS = {
+  isKnownTerm,
+  translateFragment(fragment) {
+    const inner = translateTrimmed(String(fragment || '').trim());
+    return inner !== null ? inner : fragment;
+  },
+};
 
 export function translateText(rawText) {
   if (typeof rawText !== 'string' || !rawText) {

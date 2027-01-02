@@ -315,11 +315,23 @@ test('translateText handles short UI terms, dynamic templates, hybrid patterns, 
   assert.equal(translateText('Add stop...').translated, '添加停止序列...');
   assert.equal(translateText('Edit structured output').translated, '编辑结构化输出');
   assert.equal(translateText('+ Create new instruction').translated, '+ 创建新指令');
+  assert.equal(translateText('Updated 3 hours ago').translated, '更新于 3 小时前');
+  assert.equal(translateText('Build with Gemini 2.5 Pro').translated, '使用 Gemini 2.5 Pro 开始构建');
   assert.equal(translateText('Edit my secret resume').matched, false);
   assert.equal(translateText('已经是中文').matched, false);
   assert.equal(translateText('https://aistudio.google.com/').matched, false);
   assert.equal(translateText('dev@example.com').matched, false);
   assert.equal(translateText('12345').matched, false);
+
+  // Over-matching guards: prose sentences must pass through instead of half-translated Chinglish
+  assert.equal(translateText('Build with React and TypeScript for enterprise apps').matched, false);
+  assert.equal(translateText('Try Gemini 2.5 Pro with a custom prompt to see how well it works').matched, false);
+  assert.equal(translateText('Updated the user profile yesterday').matched, false);
+  assert.equal(translateText('Created by John Doe').matched, false);
+  assert.equal(translateText('Points to consider before buying').matched, false);
+  assert.equal(translateText('A faster way to debug your prompts is now available.').matched, false);
+  assert.equal(translateText('Run (fast)').matched, false);
+  assert.equal(translateText('of').matched, false);
 });
 
 test('DictionaryLoader fetches remote dict on cold start, caches locally, throttles weekly checks, and hot-updates from GitHub Raw', async () => {
@@ -329,14 +341,14 @@ test('DictionaryLoader fetches remote dict on cold start, caches locally, thrott
 
   const baseUpdatedAt = BUILT_DICT.updatedAt + 1_000;
   let activeRemote = {
-    version: '1.0.0-dev',
+    version: '1.0.0',
     hash: 'hash_v1',
     updatedAt: baseUpdatedAt,
     exact: { 'Run settings': '运行设置' },
     glossary: { '令牌': 'Token' },
   };
   const remotePayloadV2 = {
-    version: '1.0.0-dev',
+    version: '1.0.0',
     hash: 'hash_v2',
     updatedAt: baseUpdatedAt + 1_000,
     exact: { 'Run settings': '运行设置', 'New remote term': '远程新增词条' },
@@ -423,7 +435,61 @@ test('DictionaryLoader fetches remote dict on cold start, caches locally, thrott
   resetBuiltDictionary();
 });
 
-test('AutoTranslator covers expanded whitelist zones, dynamically applies updated glossary, and expires cache after 30 days', async () => {
+test('DictionaryLoader does not throttle for 7 days when dictionaries.json fails or hash mismatches', async () => {
+  resetBuiltDictionary();
+  const store = new Map();
+  let currentNow = 1_800_000_000_000;
+  let dictAttempts = 0;
+
+  const loader = new DictionaryLoader({
+    getValue: (k, def) => (store.has(k) ? store.get(k) : def),
+    setValue: (k, v) => store.set(k, v),
+    now: () => currentNow,
+    branch: 'main',
+    requester: ({ url, onload }) => {
+      if (url.endsWith('/dict-manifest.json')) {
+        onload({
+          status: 200,
+          responseText: JSON.stringify({
+            version: '1.0.0',
+            hash: 'new_hash_999',
+            updatedAt: currentNow,
+          }),
+        });
+        return;
+      }
+      dictAttempts += 1;
+      if (dictAttempts === 1) {
+        onload({ status: 500, responseText: 'Server Error' });
+      } else {
+        onload({
+          status: 200,
+          responseText: JSON.stringify({
+            version: '1.0.0',
+            hash: 'new_hash_999',
+            updatedAt: currentNow,
+            exact: { 'Run settings': '运行设置' },
+            glossary: {},
+          }),
+        });
+      }
+    },
+  });
+
+  const failAttempt = await loader.checkRemoteUpdate();
+  assert.equal(failAttempt.updated, false);
+  assert.equal(failAttempt.reason, 'dict_failed');
+
+  // 1 minute later should retry rather than being throttled for 7 days
+  currentNow += 60_000;
+  const retryAttempt = await loader.checkRemoteUpdate();
+  assert.equal(retryAttempt.updated, true);
+  assert.equal(dictAttempts, 2);
+
+  resetBuiltDictionary();
+});
+
+test('AutoTranslator covers expanded whitelist zones, protects dropdowns & hyphenated models, supports LRU & negative cache, and expires cache after 30 days', async () => {
   resetBuiltDictionary();
   const store = new Map();
   let currentNow = 1_700_000_000_000;
@@ -433,6 +499,7 @@ test('AutoTranslator covers expanded whitelist zones, dynamically applies update
     getValue: (k, def) => (store.has(k) ? store.get(k) : def),
     setValue: (k, v) => store.set(k, v),
     now: () => currentNow,
+    saveDebounceMs: 0,
     requester: ({ url, onload }) => {
       requests += 1;
       const q = decodeURIComponent(new URL(url).searchParams.get('q'));
@@ -465,8 +532,12 @@ test('AutoTranslator covers expanded whitelist zones, dynamically applies update
     'A brand new experimental model tuned for creative storytelling and dialogue.',
   );
   const modelDisplayName = new MockText('Gemini 3.1 Pro Preview');
+  const hyphenatedModelName = new MockText('Gemini 2.5 Flash-Lite Preview 06-17');
+  const roboticsModelName = new MockText('Gemini Robotics-ER 1.5 Preview');
   modelCard.appendChild(modelDesc);
   modelCard.appendChild(modelDisplayName);
+  modelCard.appendChild(hyphenatedModelName);
+  modelCard.appendChild(roboticsModelName);
 
   // User settings helper description without trailing punctuation
   const userSettings = new MockElement('ms-user-settings');
@@ -484,6 +555,15 @@ test('AutoTranslator covers expanded whitelist zones, dynamically applies update
   const tooltipText = new MockText('Enable experimental streaming compression to reduce latency.');
   tooltip.appendChild(tooltipText);
 
+  // Blocked select dropdown inside .cdk-overlay-pane (must NOT leak user project/prompt names)
+  const overlayPane = new MockElement('div', { class: 'cdk-overlay-pane' });
+  const selectPanel = new MockElement('div', { class: 'mat-mdc-select-panel', role: 'listbox' });
+  const selectOption = new MockElement('mat-option', { role: 'option' });
+  const userProjectName = new MockText('My Secret Customer Billing Project');
+  selectOption.appendChild(userProjectName);
+  selectPanel.appendChild(selectOption);
+  overlayPane.appendChild(selectPanel);
+
   // Blocked private chat turn
   const chatTurn = new MockElement('ms-chat-turn');
   const chatTurnText = new MockText(
@@ -495,6 +575,7 @@ test('AutoTranslator covers expanded whitelist zones, dynamically applies update
   doc.body.appendChild(userSettings);
   doc.body.appendChild(zeroState);
   doc.body.appendChild(tooltip);
+  doc.body.appendChild(overlayPane);
   doc.body.appendChild(chatTurn);
 
   const engine = new TranslatorEngine({ doc, autoTranslator });
@@ -504,10 +585,13 @@ test('AutoTranslator covers expanded whitelist zones, dynamically applies update
   // Glossary normalized '双子座' -> 'Gemini' and '令牌' -> 'Token'
   assert.equal(modelDesc.nodeValue, 'Gemini全新实验性模型，消耗更少Token。');
   assert.equal(modelDisplayName.nodeValue, 'Gemini 3.1 Pro Preview');
+  assert.equal(hyphenatedModelName.nodeValue, 'Gemini 2.5 Flash-Lite Preview 06-17');
+  assert.equal(roboticsModelName.nodeValue, 'Gemini Robotics-ER 1.5 Preview');
   assert.equal(helperDesc.nodeValue, '在滚动条旁显示紧凑概览');
   assert.equal(promptSuggestion.nodeValue, '构建氦气球升力模拟器');
   assert.equal(templateTitle.nodeValue, 'SaaS 管理仪表板模板');
   assert.equal(tooltipText.nodeValue, '启用实验性流式压缩以降低延迟。');
+  assert.equal(userProjectName.nodeValue, 'My Secret Customer Billing Project');
   assert.equal(
     chatTurnText.nodeValue,
     'This user message inside a chat turn should never be sent for auto translation.',
@@ -531,10 +615,43 @@ test('AutoTranslator covers expanded whitelist zones, dynamically applies update
   await new Promise((r) => setTimeout(r, 40));
   assert.equal(requests, 10);
 
+  // Negative cache prevents infinite retry storms on failing network calls
+  let failCalls = 0;
+  const failTranslator = new AutoTranslator({
+    getValue: () => '',
+    setValue: () => {},
+    saveDebounceMs: 0,
+    requester: ({ onload }) => {
+      failCalls += 1;
+      onload({ status: 429, responseText: 'Too Many Requests' });
+    },
+  });
+  failTranslator.requestTranslation('Temporary failing translation text here.', () => {});
+  await new Promise((r) => setTimeout(r, 10));
+  failTranslator.requestTranslation('Temporary failing translation text here.', () => {});
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(failCalls, 1);
+
+  // True LRU eviction preserves recently read entries
+  const lruTranslator = new AutoTranslator({
+    getValue: () => '',
+    setValue: () => {},
+    maxCacheEntries: 2,
+    saveDebounceMs: 0,
+    requester: null,
+  });
+  lruTranslator.cache.set('first', { raw: '第一条', ts: Date.now() });
+  lruTranslator.cache.set('second', { raw: '第二条', ts: Date.now() });
+  assert.equal(lruTranslator.getCached('first'), '第一条');
+  lruTranslator.cache.set('third', { raw: '第三条', ts: Date.now() });
+  lruTranslator.saveCache();
+  assert.equal(lruTranslator.getCached('first'), '第一条');
+  assert.equal(lruTranslator.getCached('second'), null);
+
   resetBuiltDictionary();
 });
 
-test('TranslatorEngine protects icons/code/.notranslate and docs routes skip article bodies', () => {
+test('TranslatorEngine protects icons/code/.notranslate, prunes excluded subtrees, and docs routes skip article bodies', () => {
   resetBuiltDictionary();
 
   const doc = createMockDoc('Docs - Gemini API | Google AI Studio', '/docs/quickstart');
@@ -548,6 +665,13 @@ test('TranslatorEngine protects icons/code/.notranslate and docs routes skip art
   const iconText = new MockText('settings');
   iconEl.appendChild(iconText);
   nav.appendChild(iconEl);
+
+  const editorEl = new MockElement('div', { class: 'monaco-editor' });
+  const editorToken = new MockElement('span', { title: 'Settings' });
+  const editorText = new MockText('Run settings');
+  editorToken.appendChild(editorText);
+  editorEl.appendChild(editorToken);
+  nav.appendChild(editorEl);
 
   const article = new MockElement('article', { class: 'devsite-article-body' });
   const articleHeading = new MockElement('h1');
@@ -566,6 +690,8 @@ test('TranslatorEngine protects icons/code/.notranslate and docs routes skip art
   assert.equal(navLink.getAttribute('title'), '设置');
   assert.equal(navLink.getAttribute('mattooltip'), '对比模式');
   assert.equal(iconText.nodeValue, 'settings');
+  assert.equal(editorText.nodeValue, 'Run settings');
+  assert.equal(editorToken.getAttribute('title'), 'Settings');
   assert.equal(articleHeadingText.nodeValue, 'Get started');
 
   // Immediate overlay translation
@@ -583,7 +709,7 @@ test('TranslatorEngine protects icons/code/.notranslate and docs routes skip art
   assert.equal(xapText.nodeValue, 'Code execution');
 });
 
-test('Built userscript bundle has minimal grants, @require baseline dict, zero menus/globals, and translates without GM_xmlhttpRequest', () => {
+test('Built userscript bundle has minimal grants, update URLs, @require baseline dict, zero menus/globals, and translates without GM_xmlhttpRequest', () => {
   assert.ok(fs.existsSync(DIST_SCRIPT), `Missing built bundle: ${DIST_SCRIPT}`);
   assert.ok(fs.existsSync(DIST_DICT_JS), `Missing built @require dict: ${DIST_DICT_JS}`);
   const code = fs.readFileSync(DIST_SCRIPT, 'utf8');
@@ -593,6 +719,30 @@ test('Built userscript bundle has minimal grants, @require baseline dict, zero m
   assert.match(code, /==UserScript==/);
   assert.ok(code.includes(`@version      ${PKG_VERSION}`));
   assert.ok(code.includes(`"${expectedBranch}"`));
+  assert.match(
+    code,
+    new RegExp(
+      `@homepageURL\\s+https://github\\.com/Jenision/google-ai-studio-zh-cn`,
+    ),
+  );
+  assert.match(
+    code,
+    new RegExp(
+      `@supportURL\\s+https://github\\.com/Jenision/google-ai-studio-zh-cn/issues`,
+    ),
+  );
+  assert.match(
+    code,
+    new RegExp(
+      `@updateURL\\s+https://raw\\.githubusercontent\\.com/Jenision/google-ai-studio-zh-cn/${expectedBranch}/dist/google-ai-studio-zh-cn\\.user\\.js`,
+    ),
+  );
+  assert.match(
+    code,
+    new RegExp(
+      `@downloadURL\\s+https://raw\\.githubusercontent\\.com/Jenision/google-ai-studio-zh-cn/${expectedBranch}/dist/google-ai-studio-zh-cn\\.user\\.js`,
+    ),
+  );
   assert.match(
     code,
     new RegExp(
@@ -648,4 +798,5 @@ test('Built userscript bundle has minimal grants, @require baseline dict, zero m
   assert.equal(mockDoc.title, '仪表盘 | Google AI Studio');
   assert.equal(titleText.nodeValue, '运行设置');
   assert.equal(context.__AIStudioZH, undefined, 'Must not expose global debug hook');
+  assert.equal(context.__AISTUDIO_ZH_DICT__, undefined, 'Must clean up @require baseline global after initSync');
 });
