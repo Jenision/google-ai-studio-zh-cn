@@ -2,15 +2,13 @@
 // @name         Google AI Studio 完整汉化
 // @namespace    https://github.com/Jenision/google-ai-studio-zh-cn
 // @version      1.0.0-dev
-// @description  Google AI Studio (aistudio.google.com) 轻量简体中文界面汉化，核心脚本与远程词库解耦，内置保底词典并支持每周静默热更新，长段说明由翻译引擎按白名单自动补译并结合术语表纠偏。
+// @description  Google AI Studio (aistudio.google.com) 轻量简体中文界面汉化，核心脚本与远程词库解耦，支持本地缓存秒加载与每周静默热更新，长段说明由翻译引擎按白名单自动补译并结合术语表纠偏。
 // @author       AI Studio ZH-CN
 // @license      MIT
 // @match        https://aistudio.google.com/*
 // @icon         https://www.gstatic.com/aistudio/ai_studio_favicon_2_32x32.png
-// @resource     dictionaries https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/dev/dist/dictionaries.json
 // @grant        GM_getValue
 // @grant        GM_setValue
-// @grant        GM_getResourceText
 // @grant        GM_xmlhttpRequest
 // @connect      raw.githubusercontent.com
 // @connect      translate.googleapis.com
@@ -24,7 +22,6 @@
     DICT_LAST_CHECK: "aistudio_zh_dict_last_check_v1",
     AUTO_CACHE: "aistudio_zh_auto_cache_v2"
   };
-  var DICT_RESOURCE_NAME = "dictionaries";
   var DICT_CHECK_INTERVAL_MS = 7 * 24 * 60 * 60 * 1e3;
   var AUTO_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1e3;
   var DICT_BRANCH = true ? "dev" : "dev";
@@ -1021,10 +1018,6 @@
     constructor(options = {}) {
       const gmGetValue = resolveGmFn(typeof GM_getValue === "function" ? GM_getValue : null, "GM_getValue");
       const gmSetValue = resolveGmFn(typeof GM_setValue === "function" ? GM_setValue : null, "GM_setValue");
-      const gmGetResourceText = resolveGmFn(
-        typeof GM_getResourceText === "function" ? GM_getResourceText : null,
-        "GM_getResourceText"
-      );
       const gmXhr = resolveGmFn(
         typeof GM_xmlhttpRequest === "function" ? GM_xmlhttpRequest : null,
         "GM_xmlhttpRequest"
@@ -1035,23 +1028,11 @@
           gmSetValue(key, val);
         }
       });
-      this.getResourceText = options.getResourceText !== void 0 ? options.getResourceText : gmGetResourceText;
       this.requester = options.requester !== void 0 ? options.requester : gmXhr;
       this.now = options.now || (() => Date.now());
       this.branch = options.branch || DICT_BRANCH;
       this.remoteBases = options.remoteBases || getDictRemoteBases(this.branch);
       this.checkIntervalMs = options.checkIntervalMs ?? DICT_CHECK_INTERVAL_MS;
-      this.resourceName = options.resourceName || DICT_RESOURCE_NAME;
-    }
-    readResourcePayload() {
-      if (typeof this.getResourceText !== "function") {
-        return null;
-      }
-      try {
-        return parsePayload(this.getResourceText(this.resourceName));
-      } catch {
-        return null;
-      }
     }
     readCachedPayload() {
       try {
@@ -1061,28 +1042,9 @@
       }
     }
     initSync() {
-      const resourcePayload = this.readResourcePayload();
       const cachedPayload = this.readCachedPayload();
-      let chosen = null;
-      let source = "none";
-      if (cachedPayload && resourcePayload) {
-        if (cachedPayload.updatedAt > resourcePayload.updatedAt) {
-          chosen = cachedPayload;
-          source = "cache";
-        } else {
-          chosen = resourcePayload;
-          source = "resource";
-          this.setValue(STORAGE_KEYS.DICT_CACHE, "");
-        }
-      } else if (cachedPayload) {
-        chosen = cachedPayload;
-        source = "cache";
-      } else if (resourcePayload) {
-        chosen = resourcePayload;
-        source = "resource";
-      }
-      if (chosen && loadDictionaryPayload(chosen)) {
-        return { source, payload: chosen };
+      if (cachedPayload && loadDictionaryPayload(cachedPayload)) {
+        return { source: "cache", payload: cachedPayload };
       }
       return { source: "none", payload: null };
     }
@@ -1769,45 +1731,6 @@
       globalThis.addEventListener("popstate", trigger);
     }
   }
-  function scheduleResourceRetry(dictLoader, onLoaded) {
-    let stopped = false;
-    let attempts = 0;
-    const maxAttempts = 10;
-    let timer = null;
-    const stop = () => {
-      stopped = true;
-      if (timer) {
-        clearTimeout(timer);
-        timer = null;
-      }
-    };
-    const tryInit = () => {
-      if (stopped || attempts >= maxAttempts) {
-        return;
-      }
-      attempts += 1;
-      const result = dictLoader.initSync();
-      if (result.source !== "none") {
-        stop();
-        onLoaded();
-        return;
-      }
-      if (attempts < maxAttempts) {
-        timer = setTimeout(tryInit, 300);
-      }
-    };
-    if (typeof globalThis.addEventListener === "function") {
-      globalThis.addEventListener(
-        "load",
-        () => {
-          tryInit();
-        },
-        { once: true }
-      );
-    }
-    timer = setTimeout(tryInit, 100);
-    return stop;
-  }
   function bootstrap() {
     const dictLoader = new DictionaryLoader();
     const initResult = dictLoader.initSync();
@@ -1817,16 +1740,10 @@
     hookSpaNavigation(() => {
       engine.rescan();
     });
-    let stopRetry = () => {
-    };
     const applyDictionaryUpdate = () => {
-      stopRetry();
       engine.restoreAll();
       engine.rescan();
     };
-    if (initResult.source === "none") {
-      stopRetry = scheduleResourceRetry(dictLoader, applyDictionaryUpdate);
-    }
     dictLoader.checkRemoteUpdate(applyDictionaryUpdate, {
       force: initResult.source === "none"
     }).catch(() => {

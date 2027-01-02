@@ -35,9 +35,9 @@
 
 ## 🌟 功能特性
 
-- [x] **核心逻辑与词库彻底解耦（保底 + 每周静默热更新）**
-  - 安装脚本时通过 `@resource` 同步缓存本地保底词典，打开页面零闪烁、断网可用。
-  - 每周在后台静默从 `GitHub Raw` 检查一次轻量清单 `dict-manifest.json`，词库有更新时自动热拉取 `dictionaries.json` 生效，无需更新油猴脚本。
+- [x] **核心逻辑与词库彻底解耦（本地持久化缓存 + 每周静默热更新）**
+  - 首次访问自动从 `GitHub Raw` 异步拉取 `dictionaries.json` 并写入本地持久化缓存，后续打开页面秒级同步生效、断网可用。
+  - 每周在后台静默检查一次轻量清单 `dict-manifest.json`，词库有更新时自动热拉取刷新，无需更新油猴脚本。
   - 零油猴菜单项、零弹窗干扰、零全局变量污染，极致轻便。
 - [x] **10 大短词条 JSON 词库 + 60+ 通用动态模板正则**
   - 精准覆盖侧边栏导航、Playground 对话工作区、多模态运行设置、用户设置、模型选择弹窗、Build 应用构建与 IDE、开发者后台（API 密钥、用量、速率限制、结算、智能体、日志）及文档导航外壳。
@@ -53,7 +53,7 @@
 浏览器类型 | 支持的脚本管理器
 :---: | :---:
 Chrome / Edge（Chromium 内核） | [Tampermonkey][Tampermonkey], [Violentmonkey][Violentmonkey], [ScriptCat][ScriptCat]
-Android Chrome（Root / LSPatch） | [ChromeXt][ChromeXt]（请使用下方 ChromeXt 专用安装源）
+Android Chrome（Root / LSPatch） | [ChromeXt][ChromeXt]
 Firefox（Gecko 内核） | [Tampermonkey][Tampermonkey], [Violentmonkey][Violentmonkey]
 Safari（macOS / iOS） | [Tampermonkey][Tampermonkey], [Stay][Stay]
 
@@ -65,10 +65,8 @@ Safari（macOS / iOS） | [Tampermonkey][Tampermonkey], [Stay][Stay]
    1. 务必开启“扩展程序”管理中的 **“开发者模式”**
    2. 务必开启“扩展程序”管理中脚本管理器扩展的 **“允许运行用户脚本”**
    3. 具体可参考 [Tampermonkey 官方指引](https://www.tampermonkey.net/faq.php#Q209)
-3. 选择安装源：
-   - [GitHub 源【预览版 `dev`】][github-dev-js]
-   - [GitHub 源【正式版】][github-main-js]
-   - [ChromeXt 专用源【Android Chrome · 预览版 `dev`】][github-dev-chromext-js]
+3. 安装开发版脚本（全平台与 ChromeXt 通用；如需稳定版请切换至 `main` 分支）：
+   - [GitHub 源（开发版 `dev`）][github-dev-js]
 4. 访问或刷新 [https://aistudio.google.com/](https://aistudio.google.com/) 即可生效；如需临时关闭，直接在脚本管理器中关闭本脚本开关即可。
 
 > [!NOTE]
@@ -147,7 +145,7 @@ google-ai-studio-zh-cn/
 #### v1.0.0-dev (开发中)
 
 1. 架构重构：
-   - 引入 `esbuild` 构建管线，将词库解耦为独立 `dictionaries.json` 与 `dict-manifest.json`，支持 `@resource` 本地保底与每周静默热更新。
+   - 引入 `esbuild` 构建管线，将词库解耦为独立 `dictionaries.json` 与 `dict-manifest.json`，支持本地持久化缓存与每周静默热更新，全平台（含 ChromeXt）统一使用同一份主脚本。
    - 精简油猴菜单与扫描器弹窗，保持零 UI 侵入。
 2. 词库与补译优化：
    - 扩展 10 大 JSON 词库与 60+ 正则模板，新增 `glossary.json` 术语纠偏与零状态模板卡片补译支持。
@@ -164,9 +162,8 @@ google-ai-studio-zh-cn/
 
 | 声明权限 | 用途说明 |
 | :--- | :--- |
-| `GM_getValue` / `GM_setValue` | 缓存热更新词典、上次检查时间戳及 30 天自动翻译缓存 |
-| `GM_getResourceText` | 同步读取安装脚本时自带的本地保底词典 |
-| `GM_xmlhttpRequest` | 仅访问 `raw.githubusercontent.com` 检查更新词库，及访问 `translate.googleapis.com` 补译白名单区域的长段 UI 说明，**绝不读取或发送用户的对话内容、文档正文、提示词或 API 密钥** |
+| `GM_getValue` / `GM_setValue` | 缓存远程词典、上次检查时间戳及 30 天自动翻译缓存 |
+| `GM_xmlhttpRequest` | 仅访问 `raw.githubusercontent.com` 拉取并更新词库，及访问 `translate.googleapis.com` 补译白名单区域的长段 UI 说明，**绝不读取或发送用户的对话内容、文档正文、提示词或 API 密钥** |
 
 ## 🤝 参与贡献
 
@@ -237,6 +234,4 @@ google-ai-studio-zh-cn/
 [ScriptCat]: https://docs.scriptcat.org/ "脚本猫"
 [ChromeXt]: https://github.com/JingMatrix/ChromeXt "ChromeXt"
 [Stay]: https://apps.apple.com/cn/app/stay-for-safari-%E6%B5%8F%E8%A7%88%E5%99%A8%E4%BC%B4%E4%BE%A3/id1591620171 "Stay"
-[github-dev-js]: https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/dev/dist/google-ai-studio-zh-cn.user.js "GitHub 源（预览版）"
-[github-dev-chromext-js]: https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/dev/dist/google-ai-studio-zh-cn-chromext.user.js "GitHub 源（ChromeXt 专用 · 预览版）"
-[github-main-js]: https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/main/dist/google-ai-studio-zh-cn.user.js "GitHub 源（正式版）"
+[github-dev-js]: https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/dev/dist/google-ai-studio-zh-cn.user.js "GitHub 源（开发版）"

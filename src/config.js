@@ -4,7 +4,6 @@ export const STORAGE_KEYS = {
   AUTO_CACHE: 'aistudio_zh_auto_cache_v2',
 };
 
-export const DICT_RESOURCE_NAME = 'dictionaries';
 export const DICT_CHECK_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 export const AUTO_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 

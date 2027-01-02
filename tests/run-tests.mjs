@@ -321,22 +321,23 @@ test('translateText handles short UI terms, dynamic templates, hybrid patterns, 
   assert.equal(translateText('12345').matched, false);
 });
 
-test('DictionaryLoader loads @resource baseline, respects newer cache, throttles weekly checks, and hot-updates from GitHub Raw', async () => {
+test('DictionaryLoader fetches remote dict on cold start, caches locally, throttles weekly checks, and hot-updates from GitHub Raw', async () => {
   const store = new Map();
   let currentNow = 1_700_000_000_000;
   const requestedUrls = [];
 
-  const resourcePayload = {
+  const baseUpdatedAt = BUILT_DICT.updatedAt + 1_000;
+  let activeRemote = {
     version: '1.0.0-dev',
     hash: 'hash_v1',
-    updatedAt: 1_000,
+    updatedAt: baseUpdatedAt,
     exact: { 'Run settings': '运行设置' },
     glossary: { '令牌': 'Token' },
   };
-  const remotePayload = {
+  const remotePayloadV2 = {
     version: '1.0.0-dev',
     hash: 'hash_v2',
-    updatedAt: 2_000,
+    updatedAt: baseUpdatedAt + 1_000,
     exact: { 'Run settings': '运行设置', 'New remote term': '远程新增词条' },
     glossary: { '令牌': 'Token', '双子座': 'Gemini' },
   };
@@ -344,7 +345,6 @@ test('DictionaryLoader loads @resource baseline, respects newer cache, throttles
   const loader = new DictionaryLoader({
     getValue: (k, def) => (store.has(k) ? store.get(k) : def),
     setValue: (k, v) => store.set(k, v),
-    getResourceText: () => JSON.stringify(resourcePayload),
     now: () => currentNow,
     branch: 'dev',
     requester: ({ url, onload }) => {
@@ -355,9 +355,9 @@ test('DictionaryLoader loads @resource baseline, respects newer cache, throttles
             onload({
               status: 200,
               responseText: JSON.stringify({
-                version: remotePayload.version,
-                hash: remotePayload.hash,
-                updatedAt: remotePayload.updatedAt,
+                version: activeRemote.version,
+                hash: activeRemote.hash,
+                updatedAt: activeRemote.updatedAt,
               }),
             }),
           0,
@@ -369,7 +369,7 @@ test('DictionaryLoader loads @resource baseline, respects newer cache, throttles
           () =>
             onload({
               status: 200,
-              responseText: JSON.stringify(remotePayload),
+              responseText: JSON.stringify(activeRemote),
             }),
           0,
         );
@@ -377,20 +377,21 @@ test('DictionaryLoader loads @resource baseline, respects newer cache, throttles
     },
   });
 
-  // 1. Cold start loads built-in @resource synchronously
+  // 1. Cold start without cache returns none
   const initRes = loader.initSync();
-  assert.equal(initRes.source, 'resource');
-  assert.equal(translateText('Run settings').translated, '运行设置');
-  assert.equal(translateText('New remote term').matched, false);
+  assert.equal(initRes.source, 'none');
 
-  // 2. First remote check succeeds via GitHub Raw and hot-updates dictionary
+  // 2. First remote check (forced) fetches from GitHub Raw and populates local cache
   let updatedCount = 0;
-  const check1 = await loader.checkRemoteUpdate(() => {
-    updatedCount += 1;
-  });
+  const check1 = await loader.checkRemoteUpdate(
+    () => {
+      updatedCount += 1;
+    },
+    { force: true },
+  );
   assert.equal(check1.updated, true);
   assert.equal(updatedCount, 1);
-  assert.equal(translateText('New remote term').translated, '远程新增词条');
+  assert.equal(translateText('Run settings').translated, '运行设置');
   assert.ok(requestedUrls.some((u) => u.includes('raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/dev/dist/dict-manifest.json')));
   assert.ok(requestedUrls.some((u) => u.includes('raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/dev/dist/dictionaries.json')));
 
@@ -402,27 +403,20 @@ test('DictionaryLoader loads @resource baseline, respects newer cache, throttles
   assert.equal(check2.reason, 'throttled');
   assert.equal(requestedUrls.length, countBeforeThrottle);
 
-  // 4. Next cold start prefers newer cached remote dict over older @resource
+  // 4. Next cold start loads synchronously from local cache
   const initRes2 = loader.initSync();
   assert.equal(initRes2.source, 'cache');
-  assert.equal(translateText('New remote term').translated, '远程新增词条');
+  assert.equal(translateText('Run settings').translated, '运行设置');
 
-  // 5. After script upgrade where @resource is newer than cache, @resource wins and clears stale cache
-  const upgradedLoader = new DictionaryLoader({
-    getValue: (k, def) => (store.has(k) ? store.get(k) : def),
-    setValue: (k, v) => store.set(k, v),
-    getResourceText: () =>
-      JSON.stringify({
-        version: '1.1.0',
-        hash: 'hash_v3',
-        updatedAt: 3_000,
-        exact: { 'Run settings': '运行设置 v3' },
-        glossary: {},
-      }),
+  // 5. After 8 days, new remote version hot-updates and refreshes cache
+  activeRemote = remotePayloadV2;
+  currentNow += 5 * 24 * 60 * 60 * 1000;
+  const check3 = await loader.checkRemoteUpdate(() => {
+    updatedCount += 1;
   });
-  const initRes3 = upgradedLoader.initSync();
-  assert.equal(initRes3.source, 'resource');
-  assert.equal(translateText('Run settings').translated, '运行设置 v3');
+  assert.equal(check3.updated, true);
+  assert.equal(updatedCount, 2);
+  assert.equal(translateText('New remote term').translated, '远程新增词条');
 
   // Restore full built dictionary for subsequent tests
   resetBuiltDictionary();
@@ -588,19 +582,18 @@ test('TranslatorEngine protects icons/code/.notranslate and docs routes skip art
   assert.equal(xapText.nodeValue, 'Code execution');
 });
 
-test('Built userscript bundle has minimal grants, branch-matched @resource, zero menus/globals, and translates via @resource', () => {
+test('Built userscript bundle has minimal grants, no @resource blocking, zero menus/globals, and translates via cached dict', () => {
   assert.ok(fs.existsSync(DIST_SCRIPT), `Missing built bundle: ${DIST_SCRIPT}`);
   const code = fs.readFileSync(DIST_SCRIPT, 'utf8');
   const expectedBranch = resolveBranchFromVersion(PKG_VERSION);
 
   assert.match(code, /==UserScript==/);
   assert.ok(code.includes(`@version      ${PKG_VERSION}`));
-  assert.ok(
-    code.includes(
-      `@resource     dictionaries https://raw.githubusercontent.com/Jenision/google-ai-studio-zh-cn/${expectedBranch}/dist/dictionaries.json`,
-    ),
-  );
-  assert.match(code, /@grant\s+GM_getResourceText/);
+  assert.ok(code.includes(`"${expectedBranch}"`));
+  assert.doesNotMatch(code, /@resource\s+/);
+  assert.doesNotMatch(code, /GM_getResourceText/);
+  assert.match(code, /@grant\s+GM_getValue/);
+  assert.match(code, /@grant\s+GM_setValue/);
   assert.match(code, /@grant\s+GM_xmlhttpRequest/);
   assert.match(code, /@connect\s+raw\.githubusercontent\.com/);
   assert.doesNotMatch(code, /cdn\.jsdelivr\.net/);
@@ -618,7 +611,7 @@ test('Built userscript bundle has minimal grants, branch-matched @resource, zero
   btn.appendChild(titleText);
   mockDoc.body.appendChild(btn);
 
-  const store = new Map();
+  const store = new Map([['aistudio_zh_dict_cache_v1', BUILT_DICT_RAW]]);
   const context = vm.createContext({
     console,
     setTimeout,
@@ -633,7 +626,6 @@ test('Built userscript bundle has minimal grants, branch-matched @resource, zero
     addEventListener() {},
     GM_getValue: (k, def) => (store.has(k) ? store.get(k) : def),
     GM_setValue: (k, v) => store.set(k, v),
-    GM_getResourceText: (name) => (name === 'dictionaries' ? BUILT_DICT_RAW : ''),
     GM_xmlhttpRequest: () => {},
   });
   context.globalThis = context;

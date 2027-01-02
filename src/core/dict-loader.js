@@ -1,7 +1,6 @@
 import {
   DICT_BRANCH,
   DICT_CHECK_INTERVAL_MS,
-  DICT_RESOURCE_NAME,
   STORAGE_KEYS,
   getDictRemoteBases,
 } from '../config.js';
@@ -73,10 +72,6 @@ export class DictionaryLoader {
   constructor(options = {}) {
     const gmGetValue = resolveGmFn(typeof GM_getValue === 'function' ? GM_getValue : null, 'GM_getValue');
     const gmSetValue = resolveGmFn(typeof GM_setValue === 'function' ? GM_setValue : null, 'GM_setValue');
-    const gmGetResourceText = resolveGmFn(
-      typeof GM_getResourceText === 'function' ? GM_getResourceText : null,
-      'GM_getResourceText',
-    );
     const gmXhr = resolveGmFn(
       typeof GM_xmlhttpRequest === 'function' ? GM_xmlhttpRequest : null,
       'GM_xmlhttpRequest',
@@ -89,24 +84,11 @@ export class DictionaryLoader {
           gmSetValue(key, val);
         }
       });
-    this.getResourceText = options.getResourceText !== undefined ? options.getResourceText : gmGetResourceText;
     this.requester = options.requester !== undefined ? options.requester : gmXhr;
     this.now = options.now || (() => Date.now());
     this.branch = options.branch || DICT_BRANCH;
     this.remoteBases = options.remoteBases || getDictRemoteBases(this.branch);
     this.checkIntervalMs = options.checkIntervalMs ?? DICT_CHECK_INTERVAL_MS;
-    this.resourceName = options.resourceName || DICT_RESOURCE_NAME;
-  }
-
-  readResourcePayload() {
-    if (typeof this.getResourceText !== 'function') {
-      return null;
-    }
-    try {
-      return parsePayload(this.getResourceText(this.resourceName));
-    } catch {
-      return null;
-    }
   }
 
   readCachedPayload() {
@@ -118,32 +100,9 @@ export class DictionaryLoader {
   }
 
   initSync() {
-    const resourcePayload = this.readResourcePayload();
     const cachedPayload = this.readCachedPayload();
-
-    let chosen = null;
-    let source = 'none';
-
-    if (cachedPayload && resourcePayload) {
-      if (cachedPayload.updatedAt > resourcePayload.updatedAt) {
-        chosen = cachedPayload;
-        source = 'cache';
-      } else {
-        chosen = resourcePayload;
-        source = 'resource';
-        // Built-in @resource is now newer or equal; clear stale remote cache
-        this.setValue(STORAGE_KEYS.DICT_CACHE, '');
-      }
-    } else if (cachedPayload) {
-      chosen = cachedPayload;
-      source = 'cache';
-    } else if (resourcePayload) {
-      chosen = resourcePayload;
-      source = 'resource';
-    }
-
-    if (chosen && loadDictionaryPayload(chosen)) {
-      return { source, payload: chosen };
+    if (cachedPayload && loadDictionaryPayload(cachedPayload)) {
+      return { source: 'cache', payload: cachedPayload };
     }
     return { source: 'none', payload: null };
   }

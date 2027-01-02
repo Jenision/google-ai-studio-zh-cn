@@ -32,49 +32,6 @@ function hookSpaNavigation(onNavigate) {
   }
 }
 
-function scheduleResourceRetry(dictLoader, onLoaded) {
-  let stopped = false;
-  let attempts = 0;
-  const maxAttempts = 10;
-  let timer = null;
-
-  const stop = () => {
-    stopped = true;
-    if (timer) {
-      clearTimeout(timer);
-      timer = null;
-    }
-  };
-
-  const tryInit = () => {
-    if (stopped || attempts >= maxAttempts) {
-      return;
-    }
-    attempts += 1;
-    const result = dictLoader.initSync();
-    if (result.source !== 'none') {
-      stop();
-      onLoaded();
-      return;
-    }
-    if (attempts < maxAttempts) {
-      timer = setTimeout(tryInit, 300);
-    }
-  };
-
-  if (typeof globalThis.addEventListener === 'function') {
-    globalThis.addEventListener(
-      'load',
-      () => {
-        tryInit();
-      },
-      { once: true },
-    );
-  }
-  timer = setTimeout(tryInit, 100);
-  return stop;
-}
-
 function bootstrap() {
   const dictLoader = new DictionaryLoader();
   const initResult = dictLoader.initSync();
@@ -87,16 +44,10 @@ function bootstrap() {
     engine.rescan();
   });
 
-  let stopRetry = () => {};
   const applyDictionaryUpdate = () => {
-    stopRetry();
     engine.restoreAll();
     engine.rescan();
   };
-
-  if (initResult.source === 'none') {
-    stopRetry = scheduleResourceRetry(dictLoader, applyDictionaryUpdate);
-  }
 
   dictLoader
     .checkRemoteUpdate(applyDictionaryUpdate, {
