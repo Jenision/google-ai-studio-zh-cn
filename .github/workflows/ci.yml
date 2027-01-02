@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main, dev]
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -29,5 +32,10 @@ jobs:
       - name: Build and run tests
         run: npm run check
 
+      - name: Verify built script syntax
+        run: |
+          node --check dist/google-ai-studio-zh-cn.user.js
+          node --check dist/dictionaries.js
+
       - name: Verify dist artifacts are up to date
-        run: git diff --exit-code dist/
+        run: test -z "$(git status --porcelain dist/)"

@@ -34,6 +34,8 @@ body:
         - Tampermonkey
         - Violentmonkey
         - ScriptCat
+        - ChromeXt
+        - Stay
         - 其他
     validations:
       required: true
@@ -41,7 +43,7 @@ body:
     id: version
     attributes:
       label: 脚本版本
-      placeholder: 例如 1.0.0-dev 或最新 commit
+      placeholder: 例如 1.0.0 或最新 commit
   - type: textarea
     id: logs
     attributes:

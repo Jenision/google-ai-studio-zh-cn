@@ -246,6 +246,13 @@ function createBuildPlugin(version, branch) {
           }
           return;
         }
+        const metaHeader = `${buildUserScriptMeta(version, {
+          branch,
+          dictHash: latestManifest.hash,
+        }).trim()}\n\n`;
+        const bundledBody = fs.readFileSync(OUTPUT_SCRIPT, 'utf8');
+        fs.writeFileSync(OUTPUT_SCRIPT, `${metaHeader}${bundledBody}`, 'utf8');
+
         const scriptKb = (fs.statSync(OUTPUT_SCRIPT).size / 1024).toFixed(2);
         const dictKb = (fs.statSync(OUTPUT_DICT).size / 1024).toFixed(2);
         console.log(
@@ -256,7 +263,7 @@ function createBuildPlugin(version, branch) {
   };
 }
 
-function createBuildOptions(version, branch, dictHash) {
+function createBuildOptions(version, branch) {
   return {
     entryPoints: [path.join(SRC_DIR, 'main.js')],
     outfile: OUTPUT_SCRIPT,
@@ -270,9 +277,6 @@ function createBuildOptions(version, branch, dictHash) {
     define: {
       __DICT_BRANCH__: JSON.stringify(branch),
     },
-    banner: {
-      js: `${buildUserScriptMeta(version, { branch, dictHash }).trim()}\n`,
-    },
     logLevel: 'silent',
     plugins: [createBuildPlugin(version, branch)],
   };
@@ -282,9 +286,7 @@ async function run() {
   const version = validateVersionSync();
   const branch = resolveBranchFromVersion(version);
   fs.mkdirSync(DIST_DIR, { recursive: true });
-  const { exact, glossary } = loadAndValidateDictionaries();
-  const initialManifest = emitDictionaryArtifacts(version, exact, glossary);
-  const options = createBuildOptions(version, branch, initialManifest.hash);
+  const options = createBuildOptions(version, branch);
 
   if (IS_WATCH) {
     const ctx = await esbuild.context(options);
