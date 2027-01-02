@@ -21,10 +21,6 @@ function scheduleFrame(callback) {
   return setTimeout(callback, 0);
 }
 
-function isNodeDisconnected(node) {
-  return Boolean(node && 'isConnected' in node && node.isConnected === false);
-}
-
 export class TranslatorEngine {
   constructor(options = {}) {
     this.doc = options.doc || globalThis.document;
@@ -35,31 +31,11 @@ export class TranslatorEngine {
     this.titleObserver = null;
     this.flushScheduled = false;
     this.pendingNodes = new Set();
-    this.pendingAttrNodes = new Set();
     this.originalTextMap = new WeakMap();
     this.originalAttrMap = new WeakMap();
     this.originalTitle = null;
     this.translatedTitle = null;
-    this.lastPathname = this.getCurrentPathname();
-    this.routeRescanTimer = null;
-  }
-
-  getCurrentPathname() {
-    return this.doc?.location?.pathname || globalThis.location?.pathname || '';
-  }
-
-  checkRouteChange() {
-    const currentPath = this.getCurrentPathname();
-    if (currentPath && currentPath !== this.lastPathname) {
-      this.lastPathname = currentPath;
-      if (this.routeRescanTimer) {
-        clearTimeout(this.routeRescanTimer);
-      }
-      this.routeRescanTimer = setTimeout(() => {
-        this.routeRescanTimer = null;
-        this.rescan();
-      }, 150);
-    }
+    this.lastPathname = this.doc?.location?.pathname || globalThis.location?.pathname || '';
   }
 
   translateTextNode(node, skipExcludeCheck = false) {
@@ -119,7 +95,7 @@ export class TranslatorEngine {
         }
 
         this.autoTranslator.requestTranslation(trimmed, (zh) => {
-          if (!this.enabled || isNodeDisconnected(node) || node.nodeValue !== current) {
+          if (!this.enabled || node.isConnected === false || node.nodeValue !== current) {
             return;
           }
           const translated = `${leading}${zh}${trailing}`;
@@ -218,14 +194,10 @@ export class TranslatorEngine {
     }
 
     if (root.nodeType === NODE_TYPE_ELEMENT) {
-      // Early subtree pruning: every EXCLUDE_ATTR_SELECTOR is also in EXCLUDE_TEXT_SELECTOR,
-      // and docs article bodies are completely excluded from both text and attribute translation.
-      if (isExcludedElement(root, EXCLUDE_ATTR_SELECTOR)) {
-        return;
-      }
+      const pathname = this.doc?.location?.pathname || globalThis.location?.pathname || '';
       if (
-        isDocsPathname(this.getCurrentPathname()) &&
-        isExcludedElement(root, DOCS_ARTICLE_BODY_SELECTOR)
+        isExcludedElement(root, EXCLUDE_ATTR_SELECTOR) ||
+        (isDocsPathname(pathname) && isExcludedElement(root, DOCS_ARTICLE_BODY_SELECTOR))
       ) {
         return;
       }
@@ -321,7 +293,7 @@ export class TranslatorEngine {
     if (!this.enabled) {
       return;
     }
-    this.lastPathname = this.getCurrentPathname();
+    this.lastPathname = this.doc?.location?.pathname || globalThis.location?.pathname || '';
     const target = root || this.doc?.body || this.doc?.documentElement;
     this.runWithGuard(() => {
       this.translateDocumentTitle();
@@ -350,54 +322,39 @@ export class TranslatorEngine {
     });
   }
 
-  scheduleFlush() {
+  queueNode(node) {
+    if (!node || !this.enabled) {
+      return;
+    }
+    this.pendingNodes.add(node);
     if (!this.flushScheduled) {
       this.flushScheduled = true;
       scheduleFrame(() => this.flushPending());
     }
   }
 
-  queueNode(node) {
-    if (!node || !this.enabled) {
-      return;
-    }
-    this.pendingNodes.add(node);
-    this.scheduleFlush();
-  }
-
-  queueAttrNode(node) {
-    if (!node || !this.enabled) {
-      return;
-    }
-    this.pendingAttrNodes.add(node);
-    this.scheduleFlush();
-  }
-
   flushPending() {
     this.flushScheduled = false;
-    if (!this.enabled || (this.pendingNodes.size === 0 && this.pendingAttrNodes.size === 0)) {
+    if (!this.enabled || this.pendingNodes.size === 0) {
       this.pendingNodes.clear();
-      this.pendingAttrNodes.clear();
       return;
     }
 
-    this.checkRouteChange();
+    const pathname = this.doc?.location?.pathname || globalThis.location?.pathname || '';
+    if (pathname && pathname !== this.lastPathname) {
+      this.pendingNodes.clear();
+      this.rescan();
+      return;
+    }
 
     const batch = Array.from(this.pendingNodes);
-    const attrBatch = Array.from(this.pendingAttrNodes);
     this.pendingNodes.clear();
-    this.pendingAttrNodes.clear();
 
     this.runWithGuard(() => {
       this.translateDocumentTitle();
       for (const node of batch) {
-        if (!isNodeDisconnected(node)) {
+        if (node.isConnected !== false) {
           this.translateSubtree(node);
-        }
-      }
-      for (const node of attrBatch) {
-        if (!isNodeDisconnected(node)) {
-          this.translateAttributes(node);
         }
       }
     });
@@ -407,8 +364,6 @@ export class TranslatorEngine {
     if (!this.enabled || this.isApplying) {
       return;
     }
-
-    this.checkRouteChange();
 
     const immediateNodes = [];
     for (const mutation of mutations) {
@@ -420,7 +375,7 @@ export class TranslatorEngine {
           this.queueNode(mutation.target);
         }
       } else if (mutation.type === 'attributes') {
-        this.queueAttrNode(mutation.target);
+        this.runWithGuard(() => this.translateAttributes(mutation.target));
       } else if (mutation.type === 'childList') {
         const added = mutation.addedNodes || [];
         for (let i = 0; i < added.length; i += 1) {
@@ -441,7 +396,7 @@ export class TranslatorEngine {
     if (immediateNodes.length > 0) {
       this.runWithGuard(() => {
         for (const node of immediateNodes) {
-          if (!isNodeDisconnected(node)) {
+          if (node.isConnected !== false) {
             this.translateSubtree(node);
           }
         }
@@ -488,12 +443,7 @@ export class TranslatorEngine {
   stop() {
     this.enabled = false;
     this.pendingNodes.clear();
-    this.pendingAttrNodes.clear();
     this.flushScheduled = false;
-    if (this.routeRescanTimer) {
-      clearTimeout(this.routeRescanTimer);
-      this.routeRescanTimer = null;
-    }
     if (this.observer) {
       this.observer.disconnect();
       this.observer = null;

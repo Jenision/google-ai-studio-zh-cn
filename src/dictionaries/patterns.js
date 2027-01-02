@@ -54,10 +54,6 @@ const ACTION_VERB_MAP = {
 const TIME_EXPRESSION_RE =
   /^(?:just now|today|yesterday|this week|this month|\d+\s+(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?)\s+ago|(?:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)\s+\d{1,2}(?:,?\s*\d{4})?|\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}:\d{2}(?:\s*[AP]M)?|on\s+.+|at\s+\d{1,2}:\d{2}.*)$/i;
 
-function isTimeLikeFragment(text) {
-  return TIME_EXPRESSION_RE.test(String(text || '').trim());
-}
-
 function formatMonthYear(monthStr, yearStr) {
   const m = MONTH_MAP[monthStr.toLowerCase()];
   if (!m) {
@@ -160,32 +156,17 @@ export const REGEX_PATTERNS = [
   {
     name: 'last_edited_prefix',
     regex: /^Last edited\s+(.+)$/i,
-    replace: (_, rest, helpers) => {
-      if (!isTimeLikeFragment(rest)) {
-        return null;
-      }
-      return `上次编辑于 ${helpers.translateFragment(rest)}`;
-    },
+    replace: (_, rest, h) => (TIME_EXPRESSION_RE.test(rest.trim()) ? `上次编辑于 ${h.translateFragment(rest)}` : null),
   },
   {
     name: 'updated_prefix',
     regex: /^Updated\s+(.+)$/i,
-    replace: (_, rest, helpers) => {
-      if (!isTimeLikeFragment(rest)) {
-        return null;
-      }
-      return `更新于 ${helpers.translateFragment(rest)}`;
-    },
+    replace: (_, rest, h) => (TIME_EXPRESSION_RE.test(rest.trim()) ? `更新于 ${h.translateFragment(rest)}` : null),
   },
   {
     name: 'created_prefix',
     regex: /^Created\s+(.+)$/i,
-    replace: (_, rest, helpers) => {
-      if (!isTimeLikeFragment(rest)) {
-        return null;
-      }
-      return `创建于 ${helpers.translateFragment(rest)}`;
-    },
+    replace: (_, rest, h) => (TIME_EXPRESSION_RE.test(rest.trim()) ? `创建于 ${h.translateFragment(rest)}` : null),
   },
   {
     name: 'knowledge_cutoff_month_year',

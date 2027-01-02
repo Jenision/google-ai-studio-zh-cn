@@ -51,12 +51,9 @@ export class AutoTranslator {
     this.now = options.now || (() => Date.now());
     this.maxCacheEntries = options.maxCacheEntries || 500;
     this.cacheTtlMs = options.cacheTtlMs ?? AUTO_CACHE_TTL_MS;
-    this.saveDebounceMs = options.saveDebounceMs ?? 500;
-    this.saveTimer = null;
     this.cache = new Map();
+    this.cacheDirty = false;
     this.failedTexts = new Set();
-    this.consecutiveFailures = 0;
-    this.circuitOpenUntil = 0;
     this.inFlight = new Map();
     this.queue = [];
     this.activeCount = 0;
@@ -103,25 +100,8 @@ export class AutoTranslator {
     }
   }
 
-  scheduleSaveCache() {
-    if (this.saveDebounceMs <= 0) {
-      this.saveCache();
-      return;
-    }
-    if (this.saveTimer) {
-      clearTimeout(this.saveTimer);
-    }
-    this.saveTimer = setTimeout(() => {
-      this.saveTimer = null;
-      this.saveCache();
-    }, this.saveDebounceMs);
-  }
-
   saveCache() {
-    if (this.saveTimer) {
-      clearTimeout(this.saveTimer);
-      this.saveTimer = null;
-    }
+    this.cacheDirty = false;
     try {
       while (this.cache.size > this.maxCacheEntries) {
         const oldestKey = this.cache.keys().next().value;
@@ -141,10 +121,9 @@ export class AutoTranslator {
     }
     if (this.isExpired(entry.ts)) {
       this.cache.delete(trimmed);
-      this.scheduleSaveCache();
+      this.saveCache();
       return null;
     }
-    // Refresh recency for true LRU eviction
     this.cache.delete(trimmed);
     this.cache.set(trimmed, entry);
     return applyGlossary(entry.raw);
@@ -188,14 +167,6 @@ export class AutoTranslator {
     return false;
   }
 
-  markFailed(text) {
-    if (this.failedTexts.size >= this.maxCacheEntries) {
-      const oldest = this.failedTexts.values().next().value;
-      this.failedTexts.delete(oldest);
-    }
-    this.failedTexts.add(text);
-  }
-
   requestTranslation(trimmed, onResolved) {
     if (!trimmed) {
       return;
@@ -207,15 +178,7 @@ export class AutoTranslator {
       return;
     }
 
-    if (typeof this.requester !== 'function') {
-      return;
-    }
-
-    if (this.failedTexts.has(trimmed)) {
-      return;
-    }
-
-    if (this.circuitOpenUntil > 0 && this.now() < this.circuitOpenUntil) {
+    if (typeof this.requester !== 'function' || this.failedTexts.has(trimmed)) {
       return;
     }
 
@@ -240,11 +203,9 @@ export class AutoTranslator {
           const waiters = this.inFlight.get(text);
           this.inFlight.delete(text);
           if (rawTranslated && rawTranslated !== text) {
-            this.consecutiveFailures = 0;
-            this.circuitOpenUntil = 0;
             this.cache.delete(text);
             this.cache.set(text, { raw: rawTranslated, ts: this.now() });
-            this.scheduleSaveCache();
+            this.cacheDirty = true;
             const finalText = applyGlossary(rawTranslated);
             if (waiters) {
               for (const cb of waiters) {
@@ -256,30 +217,19 @@ export class AutoTranslator {
               }
             }
           } else {
-            this.markFailed(text);
-            if (!rawTranslated) {
-              this.consecutiveFailures += 1;
-              if (this.consecutiveFailures >= 5) {
-                this.circuitOpenUntil = this.now() + 60 * 1000;
-                this.consecutiveFailures = 0;
-              }
-            } else {
-              this.consecutiveFailures = 0;
-            }
+            this.failedTexts.add(text);
           }
         })
         .catch(() => {
           this.inFlight.delete(text);
-          this.markFailed(text);
-          this.consecutiveFailures += 1;
-          if (this.consecutiveFailures >= 5) {
-            this.circuitOpenUntil = this.now() + 60 * 1000;
-            this.consecutiveFailures = 0;
-          }
+          this.failedTexts.add(text);
         })
         .finally(() => {
           this.activeCount -= 1;
           this.drainQueue();
+          if (this.cacheDirty && this.activeCount === 0 && this.queue.length === 0) {
+            this.saveCache();
+          }
         });
     }
   }

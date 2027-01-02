@@ -329,9 +329,6 @@
     stop: "停止"
   };
   var TIME_EXPRESSION_RE = /^(?:just now|today|yesterday|this week|this month|\d+\s+(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?)\s+ago|(?:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)\s+\d{1,2}(?:,?\s*\d{4})?|\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}:\d{2}(?:\s*[AP]M)?|on\s+.+|at\s+\d{1,2}:\d{2}.*)$/i;
-  function isTimeLikeFragment(text) {
-    return TIME_EXPRESSION_RE.test(String(text || "").trim());
-  }
   function formatMonthYear(monthStr, yearStr) {
     const m = MONTH_MAP[monthStr.toLowerCase()];
     if (!m) {
@@ -429,32 +426,17 @@
     {
       name: "last_edited_prefix",
       regex: /^Last edited\s+(.+)$/i,
-      replace: (_, rest, helpers) => {
-        if (!isTimeLikeFragment(rest)) {
-          return null;
-        }
-        return `上次编辑于 ${helpers.translateFragment(rest)}`;
-      }
+      replace: (_, rest, h) => TIME_EXPRESSION_RE.test(rest.trim()) ? `上次编辑于 ${h.translateFragment(rest)}` : null
     },
     {
       name: "updated_prefix",
       regex: /^Updated\s+(.+)$/i,
-      replace: (_, rest, helpers) => {
-        if (!isTimeLikeFragment(rest)) {
-          return null;
-        }
-        return `更新于 ${helpers.translateFragment(rest)}`;
-      }
+      replace: (_, rest, h) => TIME_EXPRESSION_RE.test(rest.trim()) ? `更新于 ${h.translateFragment(rest)}` : null
     },
     {
       name: "created_prefix",
       regex: /^Created\s+(.+)$/i,
-      replace: (_, rest, helpers) => {
-        if (!isTimeLikeFragment(rest)) {
-          return null;
-        }
-        return `创建于 ${helpers.translateFragment(rest)}`;
-      }
+      replace: (_, rest, h) => TIME_EXPRESSION_RE.test(rest.trim()) ? `创建于 ${h.translateFragment(rest)}` : null
     },
     {
       name: "knowledge_cutoff_month_year",
@@ -1225,12 +1207,9 @@
       this.now = options.now || (() => Date.now());
       this.maxCacheEntries = options.maxCacheEntries || 500;
       this.cacheTtlMs = options.cacheTtlMs ?? AUTO_CACHE_TTL_MS;
-      this.saveDebounceMs = options.saveDebounceMs ?? 500;
-      this.saveTimer = null;
       this.cache = /* @__PURE__ */ new Map();
+      this.cacheDirty = false;
       this.failedTexts = /* @__PURE__ */ new Set();
-      this.consecutiveFailures = 0;
-      this.circuitOpenUntil = 0;
       this.inFlight = /* @__PURE__ */ new Map();
       this.queue = [];
       this.activeCount = 0;
@@ -1273,24 +1252,8 @@
       } catch {
       }
     }
-    scheduleSaveCache() {
-      if (this.saveDebounceMs <= 0) {
-        this.saveCache();
-        return;
-      }
-      if (this.saveTimer) {
-        clearTimeout(this.saveTimer);
-      }
-      this.saveTimer = setTimeout(() => {
-        this.saveTimer = null;
-        this.saveCache();
-      }, this.saveDebounceMs);
-    }
     saveCache() {
-      if (this.saveTimer) {
-        clearTimeout(this.saveTimer);
-        this.saveTimer = null;
-      }
+      this.cacheDirty = false;
       try {
         while (this.cache.size > this.maxCacheEntries) {
           const oldestKey = this.cache.keys().next().value;
@@ -1308,7 +1271,7 @@
       }
       if (this.isExpired(entry.ts)) {
         this.cache.delete(trimmed);
-        this.scheduleSaveCache();
+        this.saveCache();
         return null;
       }
       this.cache.delete(trimmed);
@@ -1340,13 +1303,6 @@
       }
       return false;
     }
-    markFailed(text) {
-      if (this.failedTexts.size >= this.maxCacheEntries) {
-        const oldest = this.failedTexts.values().next().value;
-        this.failedTexts.delete(oldest);
-      }
-      this.failedTexts.add(text);
-    }
     requestTranslation(trimmed, onResolved) {
       if (!trimmed) {
         return;
@@ -1356,13 +1312,7 @@
         onResolved(cached);
         return;
       }
-      if (typeof this.requester !== "function") {
-        return;
-      }
-      if (this.failedTexts.has(trimmed)) {
-        return;
-      }
-      if (this.circuitOpenUntil > 0 && this.now() < this.circuitOpenUntil) {
+      if (typeof this.requester !== "function" || this.failedTexts.has(trimmed)) {
         return;
       }
       let waiters = this.inFlight.get(trimmed);
@@ -1383,11 +1333,9 @@
           const waiters = this.inFlight.get(text);
           this.inFlight.delete(text);
           if (rawTranslated && rawTranslated !== text) {
-            this.consecutiveFailures = 0;
-            this.circuitOpenUntil = 0;
             this.cache.delete(text);
             this.cache.set(text, { raw: rawTranslated, ts: this.now() });
-            this.scheduleSaveCache();
+            this.cacheDirty = true;
             const finalText = applyGlossary(rawTranslated);
             if (waiters) {
               for (const cb of waiters) {
@@ -1398,28 +1346,17 @@
               }
             }
           } else {
-            this.markFailed(text);
-            if (!rawTranslated) {
-              this.consecutiveFailures += 1;
-              if (this.consecutiveFailures >= 5) {
-                this.circuitOpenUntil = this.now() + 60 * 1e3;
-                this.consecutiveFailures = 0;
-              }
-            } else {
-              this.consecutiveFailures = 0;
-            }
+            this.failedTexts.add(text);
           }
         }).catch(() => {
           this.inFlight.delete(text);
-          this.markFailed(text);
-          this.consecutiveFailures += 1;
-          if (this.consecutiveFailures >= 5) {
-            this.circuitOpenUntil = this.now() + 60 * 1e3;
-            this.consecutiveFailures = 0;
-          }
+          this.failedTexts.add(text);
         }).finally(() => {
           this.activeCount -= 1;
           this.drainQueue();
+          if (this.cacheDirty && this.activeCount === 0 && this.queue.length === 0) {
+            this.saveCache();
+          }
         });
       }
     }
@@ -1468,9 +1405,6 @@
     }
     return setTimeout(callback, 0);
   }
-  function isNodeDisconnected(node) {
-    return Boolean(node && "isConnected" in node && node.isConnected === false);
-  }
   var TranslatorEngine = class {
     constructor(options = {}) {
       this.doc = options.doc || globalThis.document;
@@ -1481,29 +1415,11 @@
       this.titleObserver = null;
       this.flushScheduled = false;
       this.pendingNodes = /* @__PURE__ */ new Set();
-      this.pendingAttrNodes = /* @__PURE__ */ new Set();
       this.originalTextMap = /* @__PURE__ */ new WeakMap();
       this.originalAttrMap = /* @__PURE__ */ new WeakMap();
       this.originalTitle = null;
       this.translatedTitle = null;
-      this.lastPathname = this.getCurrentPathname();
-      this.routeRescanTimer = null;
-    }
-    getCurrentPathname() {
-      return this.doc?.location?.pathname || globalThis.location?.pathname || "";
-    }
-    checkRouteChange() {
-      const currentPath = this.getCurrentPathname();
-      if (currentPath && currentPath !== this.lastPathname) {
-        this.lastPathname = currentPath;
-        if (this.routeRescanTimer) {
-          clearTimeout(this.routeRescanTimer);
-        }
-        this.routeRescanTimer = setTimeout(() => {
-          this.routeRescanTimer = null;
-          this.rescan();
-        }, 150);
-      }
+      this.lastPathname = this.doc?.location?.pathname || globalThis.location?.pathname || "";
     }
     translateTextNode(node, skipExcludeCheck = false) {
       if (!node || node.nodeType !== NODE_TYPE_TEXT) {
@@ -1551,7 +1467,7 @@
             return true;
           }
           this.autoTranslator.requestTranslation(trimmed, (zh) => {
-            if (!this.enabled || isNodeDisconnected(node) || node.nodeValue !== current) {
+            if (!this.enabled || node.isConnected === false || node.nodeValue !== current) {
               return;
             }
             const translated = `${leading}${zh}${trailing}`;
@@ -1634,10 +1550,8 @@
         return;
       }
       if (root.nodeType === NODE_TYPE_ELEMENT) {
-        if (isExcludedElement(root, EXCLUDE_ATTR_SELECTOR)) {
-          return;
-        }
-        if (isDocsPathname(this.getCurrentPathname()) && isExcludedElement(root, DOCS_ARTICLE_BODY_SELECTOR)) {
+        const pathname = this.doc?.location?.pathname || globalThis.location?.pathname || "";
+        if (isExcludedElement(root, EXCLUDE_ATTR_SELECTOR) || isDocsPathname(pathname) && isExcludedElement(root, DOCS_ARTICLE_BODY_SELECTOR)) {
           return;
         }
         const skippedDocs = isSkippedDocsBodyElement(root, this.doc);
@@ -1721,7 +1635,7 @@
       if (!this.enabled) {
         return;
       }
-      this.lastPathname = this.getCurrentPathname();
+      this.lastPathname = this.doc?.location?.pathname || globalThis.location?.pathname || "";
       const target = root || this.doc?.body || this.doc?.documentElement;
       this.runWithGuard(() => {
         this.translateDocumentTitle();
@@ -1743,48 +1657,35 @@
         }
       });
     }
-    scheduleFlush() {
-      if (!this.flushScheduled) {
-        this.flushScheduled = true;
-        scheduleFrame(() => this.flushPending());
-      }
-    }
     queueNode(node) {
       if (!node || !this.enabled) {
         return;
       }
       this.pendingNodes.add(node);
-      this.scheduleFlush();
-    }
-    queueAttrNode(node) {
-      if (!node || !this.enabled) {
-        return;
+      if (!this.flushScheduled) {
+        this.flushScheduled = true;
+        scheduleFrame(() => this.flushPending());
       }
-      this.pendingAttrNodes.add(node);
-      this.scheduleFlush();
     }
     flushPending() {
       this.flushScheduled = false;
-      if (!this.enabled || this.pendingNodes.size === 0 && this.pendingAttrNodes.size === 0) {
+      if (!this.enabled || this.pendingNodes.size === 0) {
         this.pendingNodes.clear();
-        this.pendingAttrNodes.clear();
         return;
       }
-      this.checkRouteChange();
+      const pathname = this.doc?.location?.pathname || globalThis.location?.pathname || "";
+      if (pathname && pathname !== this.lastPathname) {
+        this.pendingNodes.clear();
+        this.rescan();
+        return;
+      }
       const batch = Array.from(this.pendingNodes);
-      const attrBatch = Array.from(this.pendingAttrNodes);
       this.pendingNodes.clear();
-      this.pendingAttrNodes.clear();
       this.runWithGuard(() => {
         this.translateDocumentTitle();
         for (const node of batch) {
-          if (!isNodeDisconnected(node)) {
+          if (node.isConnected !== false) {
             this.translateSubtree(node);
-          }
-        }
-        for (const node of attrBatch) {
-          if (!isNodeDisconnected(node)) {
-            this.translateAttributes(node);
           }
         }
       });
@@ -1793,7 +1694,6 @@
       if (!this.enabled || this.isApplying) {
         return;
       }
-      this.checkRouteChange();
       const immediateNodes = [];
       for (const mutation of mutations) {
         if (mutation.type === "characterData") {
@@ -1804,7 +1704,7 @@
             this.queueNode(mutation.target);
           }
         } else if (mutation.type === "attributes") {
-          this.queueAttrNode(mutation.target);
+          this.runWithGuard(() => this.translateAttributes(mutation.target));
         } else if (mutation.type === "childList") {
           const added = mutation.addedNodes || [];
           for (let i = 0; i < added.length; i += 1) {
@@ -1821,7 +1721,7 @@
       if (immediateNodes.length > 0) {
         this.runWithGuard(() => {
           for (const node of immediateNodes) {
-            if (!isNodeDisconnected(node)) {
+            if (node.isConnected !== false) {
               this.translateSubtree(node);
             }
           }
@@ -1864,12 +1764,7 @@
     stop() {
       this.enabled = false;
       this.pendingNodes.clear();
-      this.pendingAttrNodes.clear();
       this.flushScheduled = false;
-      if (this.routeRescanTimer) {
-        clearTimeout(this.routeRescanTimer);
-        this.routeRescanTimer = null;
-      }
       if (this.observer) {
         this.observer.disconnect();
         this.observer = null;
@@ -1886,42 +1781,27 @@
   function hookSpaNavigation(onNavigate) {
     let timer = null;
     const trigger = () => {
-      if (timer) {
-        clearTimeout(timer);
-      }
-      timer = setTimeout(() => onNavigate(), 150);
+      clearTimeout(timer);
+      timer = setTimeout(onNavigate, 150);
     };
-    const historyObj = globalThis.history;
-    if (historyObj) {
-      for (const method of ["pushState", "replaceState"]) {
+    for (const method of ["pushState", "replaceState"]) {
+      const original = globalThis.history?.[method];
+      if (typeof original === "function") {
         try {
-          const original = historyObj[method];
-          if (typeof original === "function") {
-            historyObj[method] = function wrappedHistoryMethod(...args) {
-              const ret = original.apply(this, args);
-              trigger();
-              return ret;
-            };
-          }
+          globalThis.history[method] = function wrappedHistoryMethod(...args) {
+            const ret = original.apply(this, args);
+            trigger();
+            return ret;
+          };
         } catch {
         }
       }
     }
-    if (typeof globalThis.addEventListener === "function") {
-      globalThis.addEventListener("popstate", trigger);
-      globalThis.addEventListener("hashchange", trigger);
-    }
-    const navObj = globalThis.navigation;
-    if (navObj && typeof navObj.addEventListener === "function") {
-      try {
-        navObj.addEventListener("navigatesuccess", trigger);
-      } catch {
-      }
-    }
+    globalThis.addEventListener?.("popstate", trigger);
+    globalThis.navigation?.addEventListener?.("navigatesuccess", trigger);
   }
   function bootstrap() {
-    const doc = globalThis.document;
-    if (doc?.contentType && !String(doc.contentType).toLowerCase().includes("html")) {
+    if (globalThis.document?.contentType && !globalThis.document.contentType.includes("html")) {
       return;
     }
     const dictLoader = new DictionaryLoader();
@@ -1929,20 +1809,15 @@
     const autoTranslator = new AutoTranslator();
     const engine = new TranslatorEngine({ autoTranslator });
     engine.start();
-    hookSpaNavigation(() => {
-      engine.rescan();
-    });
-    const applyDictionaryUpdate = () => {
-      engine.restoreAll();
-      engine.rescan();
-    };
-    dictLoader.checkRemoteUpdate(applyDictionaryUpdate, {
-      force: initResult.source === "none"
-    }).catch(() => {
+    hookSpaNavigation(() => engine.rescan());
+    dictLoader.checkRemoteUpdate(
+      () => {
+        engine.restoreAll();
+        engine.rescan();
+      },
+      { force: initResult.source === "none" }
+    ).catch(() => {
     });
   }
-  try {
-    bootstrap();
-  } catch {
-  }
+  bootstrap();
 })();

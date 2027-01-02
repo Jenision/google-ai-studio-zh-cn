@@ -499,7 +499,6 @@ test('AutoTranslator covers expanded whitelist zones, protects dropdowns & hyphe
     getValue: (k, def) => (store.has(k) ? store.get(k) : def),
     setValue: (k, v) => store.set(k, v),
     now: () => currentNow,
-    saveDebounceMs: 0,
     requester: ({ url, onload }) => {
       requests += 1;
       const q = decodeURIComponent(new URL(url).searchParams.get('q'));
@@ -620,7 +619,6 @@ test('AutoTranslator covers expanded whitelist zones, protects dropdowns & hyphe
   const failTranslator = new AutoTranslator({
     getValue: () => '',
     setValue: () => {},
-    saveDebounceMs: 0,
     requester: ({ onload }) => {
       failCalls += 1;
       onload({ status: 429, responseText: 'Too Many Requests' });
@@ -637,7 +635,6 @@ test('AutoTranslator covers expanded whitelist zones, protects dropdowns & hyphe
     getValue: () => '',
     setValue: () => {},
     maxCacheEntries: 2,
-    saveDebounceMs: 0,
     requester: null,
   });
   lruTranslator.cache.set('first', { raw: '第一条', ts: Date.now() });
